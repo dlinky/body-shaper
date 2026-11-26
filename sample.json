@@ -12,37 +12,37 @@
             "vfl": 8.6
         }
     ],
-    "exercise_record": [
-        {
-            "reg_dt": "2026-11-24",
-            "exercise_id": 1,
-            "weight": 12,
-            "count_1": 8,
-            "count_2": 8,
-            "count_3": 8
-        },
-        {
-            "reg_dt": "2026-11-24",
-            "exercise_id": 2,
-            "weight": 12,
-            "count_1": 10,
-            "count_2": 10,
-            "count_3": 10
-        },
-        {
-            "reg_dt": "2026-11-24",
-            "exercise_id": 3,
-            "weight": 12,
-            "count_1": 15,
-            "count_2": 15
-        },
-        {
-            "reg_dt": "2026-11-24",
-            "exercise_id": 4,
-            "weight": 3,
-            "count_1": 12,
-            "count_2": 12,
-            "count_3": 12
-        }
-    ]
+    "exercise_record": {
+        "reg_dt": "2026-11-24",
+        "exercise_data": [
+            {
+                "exercise_id": 1,
+                "weight": 12,
+                "count_1": 8,
+                "count_2": 8,
+                "count_3": 8
+            },
+            {
+                "exercise_id": 2,
+                "weight": 12,
+                "count_1": 10,
+                "count_2": 10,
+                "count_3": 10
+            },
+            {
+                "exercise_id": 3,
+                "weight": 12,
+                "count_1": 15,
+                "count_2": 15
+            },
+            {
+                "exercise_id": 4,
+                "weight": 3,
+                "count_1": 12,
+                "count_2": 12,
+                "count_3": 12
+            }
+        ]
+
+    }
 }
