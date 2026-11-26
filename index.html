@@ -13,63 +13,111 @@
             <h1>Body-Shaper</h1>
         </header>
         <main>
-            <form id="dailyForm" class="daily-form">
-                <h2>아침에 기록하기</h2>
-                <div class="input-item">
-                    <label>기상시각</label>
-                    <input id="wakeup" type="text">
+            <form id="bodyForm" class="body-form">
+                <div class="form-cols">
+                    <div class="form-col">
+                        <div class="input-item">
+                            <label>기상시각</label>
+                            <input id="wakeup" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>체중</label>
+                            <input id="weight" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>체지방량</label>
+                            <input id="fat" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>골격근량</label>
+                            <input id="muscle" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>배둘레</label>
+                            <input id="belly" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>가슴둘레</label>
+                            <input id="chest" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>어깨둘레</label>
+                            <input id="shoulder" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>내장지방지수</label>
+                            <input id="vfl" type="text">
+                        </div>
+                    </div>
+                    <div class="form-col">
+                        <div class="input-item">
+                            <label>섭취한 단백질 양</label>
+                            <input id="protein" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>유산소운동</label>
+                            <input id="aerobic" type="checkbox">
+                        </div>
+                        <div class="input-item">
+                            <label>근력운동</label>
+                            <input id="exercise" type="checkbox">
+                        </div>
+                        <div class="input-item">
+                            <label>야식/음주</label>
+                            <input id="snack" type="checkbox">
+                        </div>
+                        <div class="input-item">
+                            <label>취침시각</label>
+                            <input id="sleep" type="text">
+                        </div>
+                    </div>
                 </div>
-                <div class="input-item">
-                    <label>체중</label>
-                    <input id="weight" type="text">
-                </div>
-                <div class="input-item">
-                    <label>체지방량</label>
-                    <input id="fat" type="text">
-                </div>
-                <div class="input-item">
-                    <label>골격근량</label>
-                    <input id="muscle" type="text">
-                </div>
-                <div class="input-item">
-                    <label>배둘레</label>
-                    <input id="belly" type="text">
-                </div>
-                <div class="input-item">
-                    <label>가슴둘레</label>
-                    <input id="chest" type="text">
-                </div>
-                <div class="input-item">
-                    <label>어깨둘레</label>
-                    <input id="shoulder" type="text">
-                </div>
-                <div class="input-item">
-                    <label>내장지방지수</label>
-                    <input id="vfl" type="text">
-                </div>
-                <h2>저녁에 기록하기</h2>
-                <div class="input-item">
-                    <label>섭취한 단백질 양</label>
-                    <input id="protein" type="text">
-                </div>
-                <div class="input-item">
-                    <label>유산소운동</label>
-                    <input id="aerobic" type="checkbox">
-                </div>
-                <div class="input-item">
-                    <label>근력운동</label>
-                    <input id="exercise" type="checkbox">
-                </div>
-                <div class="input-item">
-                    <label>야식/음주</label>
-                    <input id="snack" type="checkbox">
-                </div>
-                <div class="input-item">
-                    <label>취침시각</label>
-                    <input id="sleep" type="text">
-                </div>
-                <button type="submit" class="save-btn" id="saveBtn">저장</button>
             </form>
+            <form id="exerciseForm" class="exercise-form">
+                <div class="form-index">
+                    <span>운동명</span>
+                    <span>무게</span>
+                    <span>단계</span>
+                    <span>세트1</span>
+                    <span>세트2</span>
+                    <span>세트3</span>
+                </div>
+                <div class="form-col">
+                    <div class="exer-row">
+                        <label class="exercise-name">인클라인 프레스</label>
+                        <input id="pressWeight">
+                        <label id="pressLevel">1</label>
+                        <input id="pressSet1">
+                        <input id="pressSet2">
+                        <input id="pressSet3">
+                    </div>
+                    <div class="exer-row">
+                        <label class="exercise-name">원암 덤벨 로우</label>
+                        <input id="rowWeight">
+                        <label id="rowLevel">1</label>
+                        <input id="rowSet1">
+                        <input id="rowSet2">
+                        <input id="rowSet3">
+                    </div>
+                    <div class="exer-row">
+                        <label class="exercise-name">덤벨 슈러그</label>
+                        <input id="shrugWeight">
+                        <label id="shrugLevel">1</label>
+                        <input id="shrugSet1">
+                        <input id="shrugSet2">
+                        <input id="shrugSet3">
+                    </div>
+                    <div class="exer-row">
+                        <label class="exercise-name">레터럴 레이즈</label>
+                        <input id="raiseWeight">
+                        <label id="raiseLevel">1</label>
+                        <input id="raiseSet1">
+                        <input id="raiseSet2">
+                        <input id="raiseSet3">
+                    </div>
+                </div>
+            </form>
+            <button type="button" class="save-btn" id="saveBtn">저장</button>
         </main>
         <nav class="bottom-nav">
             <a href="#inputData" class="active">
@@ -81,7 +129,7 @@
                 <span class="nav-title">대시보드</span>
             </a>
             <a href="#bodyRecords">
-                <img src="resources/icon/bicycle.png" class="nav-icon little-bigger white-icon">
+                <img src="resources/icon/body.png" class="nav-icon thick-icon">
                 <span class="nav-title">체형기록</span>
             </a>
             <a href="#exerciseRecords">
