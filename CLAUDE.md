@@ -1,0 +1,97 @@
+# CLAUDE.md
+
+이 파일은 Claude Code가 이 프로젝트를 이해하기 위한 기록이다. 프로젝트 상태나 결정이 바뀌면 이 파일도 같이 고친다.
+
+## 사용자와 협업 방식 (가장 중요)
+
+- 사용자는 풀스택 국비학원 수강생이다. Spring 기반 과정이고, 현재 HTML 기초를 끝낸 정도다.
+- 경력: 2021~2022년에 AI와 Python 데이터 처리 툴을 조금 다뤘다. 2023년 이후로는 손코딩을 거의 하지 않았다.
+- **이 프로젝트는 사용자가 직접 구현한다.** 목적은 개발 실력 향상이다.
+  - 코드를 대신 짜주지 않는다. 힌트, 개념 설명, 관례("보통 어떻게 하는지")를 알려주고, 짧은 예시는 개념을 보여주는 용도로만 쓴다.
+  - 사용자가 명시적으로 요청할 때만 코드 파일을 직접 수정한다. 문서(docs/, CLAUDE.md)는 요청이 있으면 작성한다.
+  - 버그를 찾으면 고친 코드를 바로 주지 말고 위치와 원인을 짚어준다.
+- 답변은 한국어로 한다. 학원 진도(Spring, JPA/MyBatis, REST)와 연결해서 설명하면 좋다.
+- 사용자는 범위가 넓어지면 막히는 경향이 있다(2026-11-26 "현타"). 작업은 "끝났다는 기준"이 한 줄로 분명한 작은 단위로 나눠 제안한다.
+
+## 프로젝트 개요
+
+**Body-Shaper**: 개인용 체형관리 웹앱이다. 사용자가 실제로 쓰려고 만든다.
+
+| 탭 | 기능 | 상태 |
+| --- | --- | --- |
+| 기록하기 | 하루치 체형기록과 운동기록 입력 | 레이아웃 완료, 저장 로직 작성 중 |
+| 대시보드 | 목표치 대비 진행도 (꺾은선 차트, 방사형 차트) | 미착수 |
+| 체형기록 | 체형기록 추이 | 미착수 |
+| 운동기록 | 운동기록 추이 | 미착수 |
+
+## 기술 스택과 구조
+
+- 순수 HTML/CSS/JS로 만든다. 프레임워크와 빌드 도구는 없다. 모바일 기준이다(`max-width: 480px`).
+- `fetch`로 JSON을 읽기 때문에 로컬 서버가 필요하다(예: VS Code Live Server). `file://`로 열면 fetch가 실패한다.
+
+```
+index.html          화면 (기록하기 탭만 구현됨, 하단 네비게이션 bottom-nav)
+css/style.css       스타일
+js/app.js           로직 (현재 저장 함수 미완성, 실행 시 에러)
+const.json          고정 데이터: exercise_info, goal(init/min/goal/challenge), exercise_weight
+sample.json         기록 샘플 데이터
+resources/icon/     네비게이션 아이콘 (png, CSS filter로 흰색 처리)
+docs/
+  data-spec.md      데이터 명세 (테이블: body_record, exercise_info, exercise_record, goal)
+  layout-spec.md    레이아웃 명세 (일부 내용이 실제 구현과 다름, 아래 참고)
+  중간점검-브리핑.md  2026-11-26 중간점검: 잘한 점, 문제점, 로드맵
+  커밋 가이드.md     커밋 규칙
+  개발일지.md        일일 작업 기록
+```
+
+## 확정된 결정
+
+- **밀어버리지 않고 범위를 줄여 마무리한다**(2026-11-26). docs/, const.json, 체형 폼 HTML, CSS는 살린다. app.js와 운동 입력 영역은 새로 작성한다.
+- **저장소: 당분간 localStorage에 저장하고, 나중에 Spring + DB로 옮긴다.** 브라우저 JS는 JSON 파일에 쓸 수 없다. JSON 파일은 읽기 전용(const.json)이거나 백업용 내보내기/불러오기로만 쓴다.
+- **네이밍:** JS 변수는 camelCase, 데이터 키(JSON/DB)는 명세 그대로 snake_case를 쓴다. 변환 딕셔너리는 만들지 않는다. Spring으로 옮길 때 Jackson `SNAKE_CASE` 설정과 MyBatis `mapUnderscoreToCamelCase` 같은 자동 변환을 쓴다.
+- **HTML id는 명세의 필드명과 같게 둔다**(`weight`, `vfl` 등). 반복문으로 바로 매핑하기 위해서다.
+- **운동 입력 행은 `const.json`의 `exercise_info`로 JS에서 동적으로 생성한다**(하드코딩 금지). 운동 식별에는 데이터의 `id`를 그대로 쓴다.
+- 증감값(어제 대비, 지난주 대비)은 저장하지 않고 계산만 한다.
+- body_record는 하루 1건이다. 같은 날짜로 다시 저장하면 덮어쓴다.
+
+## 데이터 규칙
+
+- 날짜는 `YYYY-MM-DD` 문자열, 시각은 `HH:MM` 문자열로 저장한다.
+- 숫자는 number 타입으로 저장한다(`input.value`는 문자열이라 변환이 필요하다). 체크박스는 boolean으로 저장한다.
+- 자세한 필드는 `docs/data-spec.md`를 기준으로 한다. 명세와 코드가 다르면 **명세를 먼저 고치고 코드를 고친다.**
+
+## 알려진 불일치와 이슈 (0단계에서 정리 예정)
+
+- `sample.json`의 키는 `body_table`/`exercise_table`인데 명세는 `body_record`/`exercise_record`다. 또 `exercise_table`은 배열이 아니라 하루치 객체 하나다.
+- layout-spec은 사이드바와 햄버거 메뉴를 기준으로 쓰여 있지만, 실제로는 bottom-nav로 바뀌었다. 메뉴명도 "데이터 입력"에서 "기록하기"로 바뀌었다.
+- layout-spec의 `status: draft|saved` 필드가 data-spec에는 없다.
+- 화면의 "단계(Level)"와 const.json의 `exercise_weight`가 명세에 없다.
+- 방사형 차트 축에는 "체지방률"이라고 되어 있는데 데이터는 체지방량(kg)이다. 보정 공식은 시작값과 목표값이 같으면(가슴둘레 97) 0으로 나누게 된다.
+- app.js의 문제:
+  - `bodyLabel`에 `vfl`이 중복되어 있고 `aerobic`이 빠져 있다.
+  - `exerciseRecord[label]`을 초기화하지 않아 TypeError가 난다.
+  - `shrugSet3`이 null이다.
+  - `<label>`을 `.value`로 읽고 있다.
+  - 체크박스를 `.checked`가 아니라 `.value`로 읽고 있다.
+  - `ko-KR` 날짜 포맷이 `YYYY-MM-DD`와 다르다.
+- 모든 input이 `type="text"`다(number/time 권장). `<label for>`도 없다.
+
+## 로드맵
+
+| 단계 | 목표 | 끝났다는 기준 |
+| --- | --- | --- |
+| 0 | 문서 정리 | 명세와 sample.json의 이름과 구조가 일치 |
+| 1 | 체형기록 저장 | 저장 후 새로고침해도 localStorage에 데이터가 남아 있음 |
+| 2 | 운동기록 저장 | const.json으로 운동 행 자동 생성, 저장 |
+| 3 | 체형기록 탭 | 날짜별 기록이 표로 표시됨 |
+| 4 | 대시보드 | 체중 꺾은선 차트와 목표선 (Chart.js 등) |
+| 5 | 백엔드 | 학원 진도에 맞춰 Spring + DB로 이전 |
+| + | 보류 | 임시저장/수정 상태, 비교 어노테이션, 방사형 차트 |
+
+**현재 단계: 0**
+
+## 작업 규칙
+
+- 커밋은 `docs/커밋 가이드.md`의 Conventional Commits를 따른다(feat/fix/docs/style/refactor/test/chore). 한 커밋에는 한 종류의 변경만 담는다.
+- 커밋과 푸시는 사용자가 요청할 때만 한다.
+- 단계를 끝내거나 중요한 결정을 내리면 이 파일의 "확정된 결정", "알려진 이슈", "현재 단계"를 갱신한다.
