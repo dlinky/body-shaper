@@ -70,7 +70,12 @@ main {
     white-space: nowrap; text-align: right;
 }
 
-.input-item input, .exer-row input {
+.input-item input {
+    width: 5.5em;
+    text-align: center;
+}
+
+.exer-row input {
     width: 3em;
     text-align: center;
 }
