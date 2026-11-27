@@ -9,7 +9,12 @@
             "belly": 98,
             "chest": 97,
             "shoulder": 118,
-            "vfl": 8.6
+            "vfl": 8.6,
+            "protein": 50,
+            "aerobic": true,
+            "exercise": false,
+            "snack": false,
+            "sleep": "23:30"
         }
     ],
     "exercise_record": {

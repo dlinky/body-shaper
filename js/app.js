@@ -1,5 +1,9 @@
 const exerciseForm = document.querySelector("#exerciseForm");
 const exerciseLabel = ["종목", "무게", "단계", "세트1", "세트2", "세트3"];
+const saveBtn = document.querySelector("#saveBtn");
+
+let constData = {};
+let bodyRecord = [];
 
 function createElementWithInfo(type, id) {
   const item = document.createElement(type);
@@ -41,7 +45,8 @@ function renderExerciseRows(exerciseInfo) {
 }
 
 async function init() {
-  const constData = await loadJSON("./const.json");
+  bodyRecord = JSON.parse(localStorage.getItem("body_record")) || [];
+  constData = await loadJSON("./const.json");
   renderExerciseRows(constData.exercise_info);
 }
 
@@ -51,7 +56,31 @@ async function loadJSON(path) {
   return data;
 }
 
+function saveBodyRecord() {
+  const TIME_ZONE_KR = 9 * 60 * 60 * 1000;
+  const keys = ['wakeup', 'weight', 'fat', 'muscle', 'belly', 'chest', 'shoulder', 'vfl', 'protein', 'aerobic', 'exercise', 'snack', 'sleep'];
+  const data = {};
+  
+  const today = new Date(Date.now() + TIME_ZONE_KR).toISOString().slice(0, 10);
+  data["reg_dt"] = today;
+  
+  for (const key of keys) {
+    const item = document.querySelector("#"+key);
+    let value = "";
+    if (item.type === "time") {
+      value = item.value;
+    } else if (item.type === "number") {
+      value = Number(item.value);
+    } else if (item.type === "checkbox") {
+      value = item.checked;
+    }
+    data[key] = value;
+  }
 
+  bodyRecord = bodyRecord.filter((item) => item.reg_dt !== today);
+  bodyRecord.push(data);
+  localStorage.setItem("body_record", JSON.stringify(bodyRecord));
+}
 
-const testBtn = document.querySelector("#testBtn");
 document.addEventListener("DOMContentLoaded", init);
+saveBtn.addEventListener("click", saveBodyRecord);
