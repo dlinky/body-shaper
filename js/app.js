@@ -14,4 +14,5 @@ async function loadJSON(path) {
   return data;
 }
 
-init();
+const testBtn = document.querySelector("#testBtn");
+testBtn.addEventListener("click", init);
