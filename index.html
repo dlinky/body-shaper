@@ -13,9 +13,68 @@
             <h1>Body-Shaper</h1>
         </header>
         <main>
-            <button type="button" id="testBtn">테스트</button>
+            <h2>체형 기록</h2>
             <form id="bodyForm" class="body-form">
+                <div class="form-cols">
+                    <div class="form-col">
+                        <div class="input-item">
+                            <label>기상시각</label>
+                            <input id="wakeup" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>체중</label>
+                            <input id="weight" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>체지방량</label>
+                            <input id="fat" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>골격근량</label>
+                            <input id="muscle" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>배둘레</label>
+                            <input id="belly" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>가슴둘레</label>
+                            <input id="chest" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>어깨둘레</label>
+                            <input id="shoulder" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>내장지방지수</label>
+                            <input id="vfl" type="text">
+                        </div>
+                    </div>
+                    <div class="form-col">
+                        <div class="input-item">
+                            <label>섭취한 단백질 양</label>
+                            <input id="protein" type="text">
+                        </div>
+                        <div class="input-item">
+                            <label>유산소운동</label>
+                            <input id="aerobic" type="checkbox">
+                        </div>
+                        <div class="input-item">
+                            <label>근력운동</label>
+                            <input id="exercise" type="checkbox">
+                        </div>
+                        <div class="input-item">
+                            <label>야식/음주</label>
+                            <input id="snack" type="checkbox">
+                        </div>
+                        <div class="input-item">
+                            <label>취침시각</label>
+                            <input id="sleep" type="text">
+                        </div>
+                    </div>
+                </div>
             </form>
+            <h2>운동 기록</h2>
             <form id="exerciseForm" class="exercise-form">
             </form>
             <button type="button" class="save-btn" id="saveBtn">저장</button>
