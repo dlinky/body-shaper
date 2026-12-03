@@ -24,7 +24,7 @@
 | aerobic  | boolean | true/false | 유산소운동(자전거) 완료여부 |
 | exercise | boolean | true/false | 근력운동 완료여부           |
 | snack    | boolean | true/false | 야식/음주여부               |
-| sleep    | string  | HH:MM      | 취침시각                    |
+| sleep    | string  | hh:mm      | 취침시각                    |
 # exercise_info
 | 필드        | 타입   | 단위 | 설명                     |
 | ----------- | ------ | ---- | ------------------------ |
