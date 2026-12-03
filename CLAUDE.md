@@ -48,7 +48,8 @@ docs/
 
 - **밀어버리지 않고 범위를 줄여 마무리한다**(2026-11-26). docs/, const.json, 체형 폼 HTML, CSS는 살린다. app.js와 운동 입력 영역은 새로 작성한다.
 - **저장소: 당분간 localStorage에 저장하고, 나중에 Spring + DB로 옮긴다.** 브라우저 JS는 JSON 파일에 쓸 수 없다. JSON 파일은 읽기 전용(const.json)이거나 백업용 내보내기/불러오기로만 쓴다.
-- **네이밍:** JS 변수는 camelCase, 데이터 키(JSON/DB)는 명세 그대로 snake_case를 쓴다. 변환 딕셔너리는 만들지 않는다. Spring으로 옮길 때 Jackson `SNAKE_CASE` 설정과 MyBatis `mapUnderscoreToCamelCase` 같은 자동 변환을 쓴다.
+- **백엔드와 배포(2026-12-03): Spring Boot + JPA로 만들고, 집의 미니PC를 서버로 쓴다.** 서비스가 100% 안정적일 필요는 없기 때문이다. Vercel과 Supabase는 쓰지 않기로 했다. 이 프로젝트는 기능이 단순해서 MyBatis 대신 JPA를 쓴다.
+- **네이밍:** JS 변수는 camelCase, 데이터 키(JSON/DB)는 명세 그대로 snake_case를 쓴다. 변환 딕셔너리는 만들지 않는다. Spring에서는 Jackson `SNAKE_CASE` 설정(JSON)과 JPA 기본 네이밍 전략(필드 camelCase를 컬럼 snake_case로 변환)으로 자동 변환한다.
 - **HTML id는 명세의 필드명과 같게 둔다**(`weight`, `vfl` 등). 반복문으로 바로 매핑하기 위해서다.
 - **운동 입력 행은 `const.json`의 `exercise_info`로 JS에서 동적으로 생성한다**(하드코딩 금지). 운동 식별에는 데이터의 `id`를 그대로 쓴다.
 - 증감값(어제 대비, 지난주 대비)은 저장하지 않고 계산만 한다.
@@ -85,10 +86,10 @@ docs/
 | 2 | 운동기록 저장 | const.json으로 운동 행 자동 생성, 저장 |
 | 3 | 체형기록 탭 | 날짜별 기록이 표로 표시됨 |
 | 4 | 대시보드 | 체중 꺾은선 차트와 목표선 (Chart.js 등) |
-| 5 | 백엔드 | 학원 진도에 맞춰 Spring + DB로 이전 |
+| 5 | 백엔드 | Spring Boot + JPA로 이전하고 미니PC에 배포 |
 | + | 보류 | 임시저장/수정 상태, 비교 어노테이션, 방사형 차트 |
 
-**현재 단계: 0**
+**현재 단계:** 1단계 완료(2026-12-03, 체형기록 localStorage 저장 확인). 0단계 문서 정리는 완료 여부를 확인하지 못했다.
 
 ## 작업 규칙
 
