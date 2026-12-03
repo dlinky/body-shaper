@@ -26,16 +26,22 @@
 
 ## 기술 스택과 구조
 
-- 순수 HTML/CSS/JS로 만든다. 프레임워크와 빌드 도구는 없다. 모바일 기준이다(`max-width: 480px`).
-- `fetch`로 JSON을 읽기 때문에 로컬 서버가 필요하다(예: VS Code Live Server). `file://`로 열면 fetch가 실패한다.
+- 프론트엔드는 순수 HTML/CSS/JS로 만든다(프론트 프레임워크 없음). 모바일 기준이다(`max-width: 480px`).
+- 백엔드는 Spring Boot(Gradle)다. 2026-12-03에 프론트 파일을 `src/main/resources/static/`으로 옮겼다. Spring을 실행하고 `http://localhost:8080`으로 연다. `file://`로 열면 fetch가 실패한다.
+- `build.gradle`에는 webmvc와 mysql-connector가 있다. JPA 의존성은 아직 없다.
 
 ```
-index.html          화면 (기록하기 탭만 구현됨, 하단 네비게이션 bottom-nav)
-css/style.css       스타일
-js/app.js           로직 (현재 저장 함수 미완성, 실행 시 에러)
-const.json          고정 데이터: exercise_info, goal(init/min/goal/challenge), exercise_weight
-sample.json         기록 샘플 데이터
-resources/icon/     네비게이션 아이콘 (png, CSS filter로 흰색 처리)
+src/main/resources/
+  application.yaml          서버 설정 (port 8080)
+  static/
+    index.html              화면 (기록하기 탭만 구현됨, 하단 네비게이션 bottom-nav)
+    css/style.css           스타일
+    js/app.js               로직: 체형기록, 운동기록을 localStorage에 저장
+    const.json              고정 데이터: exercise_info, goal(init/min/goal/challenge), exercise_weight
+    sample.json             기록 샘플 데이터
+    resources/icon/         네비게이션 아이콘 (png, CSS filter로 흰색 처리)
+src/main/java/com/example/bodyshaper/
+  DataController 등         백엔드 작성 중 (커밋 안 됨)
 docs/
   data-spec.md      데이터 명세 (테이블: body_record, exercise_info, exercise_record, goal)
   layout-spec.md    레이아웃 명세 (일부 내용이 실제 구현과 다름, 아래 참고)
@@ -54,6 +60,12 @@ docs/
 - **운동 입력 행은 `const.json`의 `exercise_info`로 JS에서 동적으로 생성한다**(하드코딩 금지). 운동 식별에는 데이터의 `id`를 그대로 쓴다.
 - 증감값(어제 대비, 지난주 대비)은 저장하지 않고 계산만 한다.
 - body_record는 하루 1건이다. 같은 날짜로 다시 저장하면 덮어쓴다.
+- **localStorage 저장 구조(2026-12-03): 날짜를 키로 쓰는 객체.** 같은 날짜를 찾아 덮어쓰기 쉽기 때문이다.
+  - `body_record`: `{ "YYYY-MM-DD": { wakeup, weight, ... } }`
+  - `exercise_record`: `{ "YYYY-MM-DD": { "<exercise_id>": { weight, count_1, count_2, count_3 } } }`. 명세의 평평한 행 구조(DB용)와 다르다. 운동 id 키를 펼지 여부는 사용자가 판단 중이다.
+  - 이 구조는 localStorage용이다. DB 테이블은 명세처럼 한 행에 한 건이다. 변환을 JS에서 할지 Spring에서 할지는 5-2단계에서 정한다.
+- 세트 수(`set_count`)가 2인 운동은 `count_3`을 받지 않는다. localStorage에는 키를 넣지 않고, DB에서는 기본값 null로 둔다.
+- **백엔드(5단계)를 3·4단계보다 먼저 한다(2026-12-03).** 이미 Spring으로 이전했기 때문이다. 이렇게 하면 탭 화면을 localStorage용과 API용으로 두 번 짜지 않아도 된다.
 
 ## 데이터 규칙
 
@@ -68,14 +80,13 @@ docs/
 - layout-spec의 `status: draft|saved` 필드가 data-spec에는 없다.
 - 화면의 "단계(Level)"와 const.json의 `exercise_weight`가 명세에 없다.
 - 방사형 차트 축에는 "체지방률"이라고 되어 있는데 데이터는 체지방량(kg)이다. 보정 공식은 시작값과 목표값이 같으면(가슴둘레 97) 0으로 나누게 된다.
-- app.js의 문제:
-  - `bodyLabel`에 `vfl`이 중복되어 있고 `aerobic`이 빠져 있다.
-  - `exerciseRecord[label]`을 초기화하지 않아 TypeError가 난다.
-  - `shrugSet3`이 null이다.
-  - `<label>`을 `.value`로 읽고 있다.
-  - 체크박스를 `.checked`가 아니라 `.value`로 읽고 있다.
-  - `ko-KR` 날짜 포맷이 `YYYY-MM-DD`와 다르다.
-- 모든 input이 `type="text"`다(number/time 권장). `<label for>`도 없다.
+- app.js는 새로 작성해서 예전 문제 목록(bodyLabel 중복, 체크박스 `.value`, ko-KR 날짜 등)은 해소되었다. 2026-12-03 기준으로 남은 문제:
+  - `saveExerciseRecord`가 `.value`를 그대로 저장해서 운동기록 숫자가 문자열로 저장된다.
+- `data-spec.md`에 localStorage 저장 구조(날짜 키 객체)와 count_3 null 규칙이 아직 반영되지 않았다.
+- 백엔드 작성 중인 파일(미커밋):
+  - `DataController.javaas`: 확장자가 잘못되어 컴파일 대상에서 빠진다.
+  - `new DataAnswer()`: 인자 없이 record를 생성하고 있다.
+  - `build.gradle`: JPA 의존성이 없다.
 
 ## 로드맵
 
@@ -89,7 +100,16 @@ docs/
 | 5 | 백엔드 | Spring Boot + JPA로 이전하고 미니PC에 배포 |
 | + | 보류 | 임시저장/수정 상태, 비교 어노테이션, 방사형 차트 |
 
-**현재 단계:** 1단계 완료(2026-12-03, 체형기록 localStorage 저장 확인). 0단계 문서 정리는 완료 여부를 확인하지 못했다.
+**현재 단계:** 2단계까지 완료(2026-12-03, 운동기록 localStorage 저장 확인). 다음은 5단계 백엔드이고, 아래처럼 쪼개서 진행한다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
+
+| 단계 | 할 일 | 끝났다는 기준 |
+| --- | --- | --- |
+| 5-1 | 컨트롤러만 (DB 없이) | 브라우저에서 `/api/...`에 들어가면 JSON이 보임 |
+| 5-2 | 프론트에서 POST로 보내기 | 저장 버튼을 누르면 Spring 콘솔에 받은 값이 찍힘 |
+| 5-3 | MySQL 연결 | 앱이 에러 없이 실행됨 |
+| 5-4 | Entity, Repository로 저장 | DB에서 `SELECT`로 저장된 행이 보임 |
+| 5-5 | GET으로 불러오기 | 새로고침하면 DB 값이 화면에 채워짐 |
+| 5-6 | 운동기록에 같은 과정 반복 | 5-2~5-5를 운동기록으로 통과 |
 
 ## 작업 규칙
 
