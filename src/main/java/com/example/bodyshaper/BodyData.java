@@ -1,10 +1,12 @@
 package com.example.bodyshaper;
 
+import java.time.LocalTime;
+
 /**
  * BodyData
  */
 public record BodyData(
-    String wakeup,
+    LocalTime wakeup,
     Float weight,
     Float fat,
     Float muscle,

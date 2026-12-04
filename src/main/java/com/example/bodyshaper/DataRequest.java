@@ -1,9 +1,10 @@
 package com.example.bodyshaper;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public record DataRequest (
-    String regDt,
+    LocalDate regDt,
     BodyData bodyData,
     List<Exercise> exerciseData
 ) {}
