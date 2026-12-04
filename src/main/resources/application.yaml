@@ -3,5 +3,10 @@ spring:
     name: BodyShaper
   jackson:
     property-naming-strategy: SNAKE_CASE
+  datasource:
+    url: jdbc:mysql://localhost:3306/body_shaper
+    username: bodyshaper
+    password: ${DB_PASSWORD}
+  config.import: optional:file:.env[.properties]
 server:
   port: 8080
