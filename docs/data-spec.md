@@ -37,14 +37,14 @@
 | max_count   | number |      | 세트당 최대 횟수         |
 | set_count   | number |      | 세트수                   |
 # exercise_record
-| 필드        | 타입   | 단위       | 설명                     |
-| ----------- | ------ | ---------- | ------------------------ |
-| reg_dt      | string | yyyy-MM-dd | 기록일자                 |
-| exercise_id | number |            | 운동 id                  |
-| weight      | number | kg         | 무게                     |
-| count_1     | number |            | 1세트 횟수               |
-| count_2     | number |            | 2세트 횟수               |
-| count_3     | number |            | 3세트 횟수 / 세트 수보다 많은 세트는 null               |
+| 필드        | 타입   | 단위       | 설명       |
+| ----------- | ------ | ---------- | ---------- |
+| reg_dt      | string | yyyy-MM-dd | 기록일자   |
+| exercise_id | number |            | 운동 id    |
+| weight      | number | kg         | 무게       |
+| count_1     | number |            | 1세트 횟수 |
+| count_2     | number |            | 2세트 횟수 |
+| count_3     | number |            | 3세트 횟수 |
 # goal
 | 필드     | 타입    | 단위       | 설명                        |
 | -------- | ------- | ---------- | --------------------------- |
@@ -57,7 +57,8 @@
 | shoulder | number  | cm         | 어깨둘레                    |
 | vfl      | number  |            | 내장지방지수                |
 
-# API 요청 형식 (POST /api/save)
+# API 요청 형식
+## POST /api/save
 
 | 필드          | 타입           | 설명                        |
 | ------------- | -------------- | --------------------------- |
