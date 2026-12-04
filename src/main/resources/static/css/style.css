@@ -17,6 +17,10 @@ h1 {
     text-box-edge: cap alphabetic; /* 위는 대문자 기준, 아래는 베이스라인 기준 */
 }
 
+.input-date {
+    margin: 10px;
+}
+
 h2 { text-align: center; margin: 20px 0;}
 
 .bottom-nav {
@@ -35,7 +39,7 @@ h2 { text-align: center; margin: 20px 0;}
 main {
     padding: 0;
     overflow-y: auto;
-    padding-bottom: 60px;
+    padding-bottom: 90px;
 }
 
 .body-form, .exercise-form {

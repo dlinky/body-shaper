@@ -1,8 +1,15 @@
+const inputDate = document.querySelector("#inputDate");
+const bodyForm = document.querySelector("#bodyForm");
 const exerciseForm = document.querySelector("#exerciseForm");
 const exerciseLabel = ["종목", "무게", "단계", "세트1", "세트2", "세트3"];
 const saveBtn = document.querySelector("#saveBtn");
 
 let constData = {};
+
+function getToday() {
+  const TIME_ZONE_KR = 9 * 60 * 60 * 1000;
+  return new Date(Date.now() + TIME_ZONE_KR).toISOString().slice(0, 10);
+}
 
 function createElementWithInfo(type, id) {
   const item = document.createElement(type);
@@ -43,9 +50,20 @@ function renderExerciseRows(exerciseInfo) {
   }
 }
 
+async function updateForm() {
+  const today = getToday();
+  inputDate.value = today;
+  for (const column of bodyForm.childNodes) {
+    for (const item of column.childNodes) {
+
+    }
+  }
+}
+
 async function init() {
   constData = await loadJSON("./const.json");
   renderExerciseRows(constData.exercise_info);
+  updateForm();
 }
 
 async function loadJSON(path) {
@@ -97,8 +115,7 @@ async function saveRecord() {
   const result = confirm("정말 저장하시겠습니까?");
   
   if (result) {
-    const TIME_ZONE_KR = 9 * 60 * 60 * 1000;
-    const today = new Date(Date.now() + TIME_ZONE_KR).toISOString().slice(0, 10);
+    const today = getToday();
     const bodyData = getBodyRecord();
     const exerciseData = getExerciseRecord();
     const data = {
@@ -125,3 +142,4 @@ async function saveRecord() {
 
 document.addEventListener("DOMContentLoaded", init);
 saveBtn.addEventListener("click", saveRecord);
+inputDate.addEventListener("change", updateForm);
