@@ -3,8 +3,6 @@ const exerciseLabel = ["종목", "무게", "단계", "세트1", "세트2", "세�
 const saveBtn = document.querySelector("#saveBtn");
 
 let constData = {};
-let bodyRecord = {};
-let exerciseRecord = {};
 
 function createElementWithInfo(type, id) {
   const item = document.createElement(type);
@@ -46,8 +44,6 @@ function renderExerciseRows(exerciseInfo) {
 }
 
 async function init() {
-  bodyRecord = JSON.parse(localStorage.getItem("body_record")) || {};
-  exerciseRecord = JSON.parse(localStorage.getItem("exercise_record")) || {};
   constData = await loadJSON("./const.json");
   renderExerciseRows(constData.exercise_info);
 }
@@ -58,12 +54,9 @@ async function loadJSON(path) {
   return data;
 }
 
-function saveBodyRecord() {
-  const TIME_ZONE_KR = 9 * 60 * 60 * 1000;
+function getBodyRecord() {
   const keys = ['wakeup', 'weight', 'fat', 'muscle', 'belly', 'chest', 'shoulder', 'vfl', 'protein', 'aerobic', 'exercise', 'snack', 'sleep'];
-  let today_data = {};
-  
-  const today = new Date(Date.now() + TIME_ZONE_KR).toISOString().slice(0, 10);
+  let data = {};
   
   for (const key of keys) {
     const item = document.querySelector("#"+key);
@@ -75,39 +68,54 @@ function saveBodyRecord() {
     } else if (item.type === "checkbox") {
       value = item.checked;
     }
-    today_data[key] = value;
-    console.log("key: "+key+", value: "+value);
+    data[key] = value;
   }
-
-  bodyRecord[today] = today_data;
-  localStorage.setItem("body_record", JSON.stringify(bodyRecord));
-  console.log(JSON.stringify(bodyRecord));
+  return data;
 }
 
-function saveExerciseRecord() {
-  const TIME_ZONE_KR = 9 * 60 * 60 * 1000;
-  const today = new Date(Date.now() + TIME_ZONE_KR).toISOString().slice(0, 10);
-  let today_data = {};
+function getExerciseRecord() {
+  let data = [];
 
   for (const exercise of constData["exercise_info"]) {
-    const row = {};
-
-    row["weight"] = document.querySelector("#exer"+exercise.id+"Weight").value;
+    let row = {};
+    row["exercise_id"] = exercise.id;
+    row["weight"] = Number(document.querySelector("#exer"+exercise.id+"Weight").value);
     for (let i=1; i<=exercise.set_count; i++) {
-      row["count_"+i] = document.querySelector("#exer"+exercise.id+"Count"+i).value;
+      row["count_"+i] = Number(document.querySelector("#exer"+exercise.id+"Count"+i).value);
     }
-    today_data[exercise.id] = row;
+    data.push(row);
   }
-
-  exerciseRecord[today] = today_data;
-  
-  console.log(JSON.stringify(exerciseRecord));
-  localStorage.setItem("exercise_record", JSON.stringify(exerciseRecord));
+  return data;
 }
 
-function saveRecord() {
-  saveBodyRecord();
-  saveExerciseRecord();
+async function saveRecord() {
+  const result = confirm("정말 저장하시겠습니까?");
+  
+  if (result) {
+    const TIME_ZONE_KR = 9 * 60 * 60 * 1000;
+    const today = new Date(Date.now() + TIME_ZONE_KR).toISOString().slice(0, 10);
+    const bodyData = getBodyRecord();
+    const exerciseData = getExerciseRecord();
+    const data = {
+      "reg_dt": today,
+      "body_data": bodyData,
+      "exercise_data": exerciseData
+    };
+  
+    console.log(JSON.stringify(data));
+  
+    try {
+      const response = await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const answer = await response.json().catch(() => ({}));
+      console.log("answer: ", answer);
+    } catch (error) {
+      console.log("error", "전송 실패");
+    }
+  }
 }
 
 document.addEventListener("DOMContentLoaded", init);
