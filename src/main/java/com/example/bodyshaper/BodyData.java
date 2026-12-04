@@ -5,18 +5,16 @@ package com.example.bodyshaper;
  */
 public record BodyData(
     String wakeup,
-    float weight,
-    float fat,
-    float muscle,
-    float belly,
-    float chest,
-    float shoulder,
-    float vfl,
-    float protein,
+    Float weight,
+    Float fat,
+    Float muscle,
+    Float belly,
+    Float chest,
+    Float shoulder,
+    Float vfl,
+    Float protein,
     boolean aerobic,
     boolean exercise,
     boolean snack,
     String sleep
-) {
-
-}
+) {}

@@ -68,6 +68,7 @@ function getBodyRecord() {
     } else if (item.type === "checkbox") {
       value = item.checked;
     }
+    if (value === "" || value === 0) value = null;
     data[key] = value;
   }
   return data;
@@ -79,9 +80,13 @@ function getExerciseRecord() {
   for (const exercise of constData["exercise_info"]) {
     let row = {};
     row["exercise_id"] = exercise.id;
-    row["weight"] = Number(document.querySelector("#exer"+exercise.id+"Weight").value);
+    let weight = Number(document.querySelector("#exer"+exercise.id+"Weight").value);
+    if (weight == 0) weight = null;
+    row["weight"] = weight;
     for (let i=1; i<=exercise.set_count; i++) {
-      row["count_"+i] = Number(document.querySelector("#exer"+exercise.id+"Count"+i).value);
+      let count = Number(document.querySelector("#exer"+exercise.id+"Count"+i).value);
+      if (count == 0) count = null;
+      row["count_"+i] = count;
     }
     data.push(row);
   }

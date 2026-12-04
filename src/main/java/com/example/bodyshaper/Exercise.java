@@ -7,11 +7,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public record Exercise(
     int exerciseId,
-    int weight,
+    Integer weight,
     @JsonProperty("count_1")
-    int count1,
+    Integer count1,
     @JsonProperty("count_2")
-    int count2,
+    Integer count2,
     @JsonProperty("count_3")
     Integer count3
 ) {
