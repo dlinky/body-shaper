@@ -15,9 +15,9 @@ CREATE TABLE body_record (
     shoulder FLOAT,
     vfl FLOAT,
     protein FLOAT,
-    aerobic BOOLEAN,
-    exercise BOOLEAN,
-    snack BOOLEAN,
+    aerobic BOOLEAN NOT NULL,
+    exercise BOOLEAN NOT NULL,
+    snack BOOLEAN NOT NULL,
     sleep TIME
 );
 
