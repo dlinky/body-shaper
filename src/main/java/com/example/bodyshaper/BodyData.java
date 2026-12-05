@@ -2,9 +2,6 @@ package com.example.bodyshaper;
 
 import java.time.LocalTime;
 
-/**
- * BodyData
- */
 public record BodyData(
     LocalTime wakeup,
     Float weight,
@@ -18,5 +15,5 @@ public record BodyData(
     boolean aerobic,
     boolean exercise,
     boolean snack,
-    String sleep
+    LocalTime sleep
 ) {}
