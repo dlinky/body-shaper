@@ -19,7 +19,7 @@
 
 | 탭 | 기능 | 상태 |
 | --- | --- | --- |
-| 기록하기 | 하루치 체형기록과 운동기록 입력 | 서버 전송 완료, DB 저장 전 |
+| 기록하기 | 하루치 체형기록과 운동기록 입력 | DB 저장 완료, 불러오기 전 |
 | 대시보드 | 목표치 대비 진행도 (꺾은선 차트, 방사형 차트) | 미착수 |
 | 체형기록 | 체형기록 추이 | 미착수 |
 | 운동기록 | 운동기록 추이 | 미착수 |
@@ -35,7 +35,7 @@
 Schema.sql                  DB와 테이블 생성 SQL (Workbench에서 root로 직접 실행)
 .env                        DB_PASSWORD (커밋 안 됨)
 src/main/resources/
-  application.yaml          서버 설정 (port 8080, Jackson SNAKE_CASE, datasource)
+  application.yaml          서버 설정 (port 8080, Jackson SNAKE_CASE, datasource, ddl-auto: validate)
   static/
     index.html              화면 (기록하기 탭만 구현됨, 하단 네비게이션 bottom-nav)
     css/style.css           스타일
@@ -44,10 +44,15 @@ src/main/resources/
     sample.json             기록 샘플 데이터
     resources/icon/         네비게이션 아이콘 (png, CSS filter로 흰색 처리)
 src/main/java/com/example/bodyshaper/
-  DataController.java       POST /api/save, 받은 요청을 콘솔에 찍고 그대로 돌려줌 (DB 저장 없음)
+  DataController.java       POST /api/save. Repository를 생성자 주입으로 받아 체형기록 1건과 운동기록 여러 건을 저장한 뒤 요청을 그대로 돌려줌
   DataRequest.java          요청 DTO (regDt: LocalDate, bodyData, exerciseData)
-  BodyData.java             체형기록 DTO (wakeup/sleep: LocalTime, 숫자는 Float)
-  Exercise.java             운동기록 한 행 DTO (weight: Float, count_n은 Integer + @JsonProperty)
+  BodyData.java             체형기록 DTO (record, wakeup/sleep: LocalTime, 숫자는 Float)
+  Exercise.java             운동기록 한 행 DTO (record, weight: Float, count_n은 Integer + @JsonProperty)
+  BodyDataEntity.java       body_record Entity (@Id regDt, 생성자 (LocalDate, BodyData))
+  BodyDataRepository.java   JpaRepository<BodyDataEntity, LocalDate>
+  ExerciseEntity.java       exercise_record Entity (@EmbeddedId id, count_n은 @Column(name="count_n"))
+  ExerciseEntityPK.java     복합키 (@Embeddable, regDt + exerciseId, equals/hashCode)
+  ExerciseRepository.java   JpaRepository<ExerciseEntity, ExerciseEntityPK>
 docs/
   data-spec.md      데이터 명세 (테이블: body_record, exercise_info, exercise_record, goal)
   layout-spec.md    레이아웃 명세 (일부 내용이 실제 구현과 다름, 아래 참고)
@@ -62,7 +67,7 @@ docs/
 - **저장소: localStorage를 쓰지 않고 서버(Spring + DB)에 저장한다(2026-12-04).** 처음에는 localStorage에 저장했지만, 5-2단계에서 서버 전송으로 바꾸면서 localStorage 코드를 모두 지웠다. JSON 파일은 읽기 전용(const.json)으로만 쓴다.
 - **백엔드와 배포(2026-12-03): Spring Boot + JPA로 만들고, 집의 미니PC를 서버로 쓴다.** 서비스가 100% 안정적일 필요는 없기 때문이다. Vercel과 Supabase는 쓰지 않기로 했다. 이 프로젝트는 기능이 단순해서 MyBatis 대신 JPA를 쓴다.
 - **네이밍:** 코드 안의 이름(JS 변수, Java 필드)은 camelCase로 쓴다. 코드 밖으로 나가는 데이터의 키(JSON, DB 컬럼)는 명세 그대로 snake_case로 쓴다. 변환 딕셔너리는 만들지 않는다. Spring에서는 Jackson `SNAKE_CASE` 설정(JSON)과 JPA 기본 네이밍 전략(필드 camelCase를 컬럼 snake_case로 변환)으로 자동 변환한다.
-  - 자동 변환이 안 되는 `count_1`~`count_3`(Java 필드 `count1` 등)은 `@JsonProperty`로 직접 지정한다. DB 컬럼에도 같은 예외 처리가 필요하다(5-4).
+  - 자동 변환이 안 되는 `count_1`~`count_3`(Java 필드 `count1` 등)은 직접 지정한다. JSON 쪽(DTO)은 Jackson의 `@JsonProperty`, DB 쪽(Entity)은 JPA의 `@Column(name=...)`을 쓴다. 경계마다 담당 라이브러리가 다르기 때문이다.
   - Java 필드를 snake_case로 쓰지 않는 이유: Spring Data JPA는 메서드 이름(`findByReg_dt`)의 `_`를 속성 경로 구분자로 해석한다.
 - **HTML id는 명세의 필드명과 같게 둔다**(`weight`, `vfl` 등). 반복문으로 바로 매핑하기 위해서다.
 - **운동 입력 행은 `const.json`의 `exercise_info`로 JS에서 동적으로 생성한다**(하드코딩 금지). 운동 식별에는 데이터의 `id`를 그대로 쓴다.
@@ -85,6 +90,8 @@ docs/
 - **DB 타입(2026-12-04):** `reg_dt`는 `DATE`(Java `LocalDate`), `wakeup`/`sleep`은 `TIME`(Java `LocalTime`), 측정값과 무게는 `FLOAT`(Java `Float`), 횟수는 `INT`(Java `Integer`)다. `reg_dt`와 `exercise_id` 외에는 모두 null을 허용한다(빈칸 null 결정). PK는 `body_record(reg_dt)`, `exercise_record(reg_dt, exercise_id)`다. JSON에서는 날짜와 시각을 계속 문자열로 주고받으므로 명세의 string 표기는 그대로 둔다.
 - **운동 무게는 소수를 허용한다(2026-12-04).** 2.5kg 같은 무게가 있기 때문이다.
 - **DB 계정은 최소 권한으로 쓴다(2026-12-04).** 앱 계정 `bodyshaper`는 `localhost`에서만 접속하고, `body_shaper` 스키마의 데이터 읽기/쓰기 권한만 가진다. 테이블 생성과 변경은 root가 `Schema.sql`로 한다.
+- **DTO와 Entity는 분리한다(2026-12-05).** DTO(record)는 API로 주고받는 모양이고, Entity(class)는 테이블 한 행의 모양이다. 둘의 모양이 다르기 때문이다. 예를 들어 `reg_dt`는 요청에서는 바깥에 한 번만 있지만 테이블에서는 행마다 있다. Entity는 `(LocalDate regDt, DTO)`를 받는 생성자로 만들고, JPA용으로 `protected` 기본 생성자를 둔다.
+- **운동기록 복합키는 `@EmbeddedId`로 매핑한다(2026-12-05).** 키 클래스 `ExerciseEntityPK`는 `@Embeddable`, `Serializable`, `protected` 기본 생성자, `equals`/`hashCode`를 갖춘다.
 - **백엔드(5단계)를 3·4단계보다 먼저 한다(2026-12-03).** 이미 Spring으로 이전했기 때문이다. 이렇게 하면 탭 화면을 localStorage용과 API용으로 두 번 짜지 않아도 된다.
 
 ## 데이터 규칙
@@ -104,8 +111,9 @@ docs/
   - `app.js`의 `updateForm`이 `init`과 날짜 `change` 이벤트에서 모두 불린다. 이 함수는 입력칸을 오늘로 맞추기 때문에, 다른 날짜를 고르면 다시 오늘로 돌아간다. "처음 열 때 오늘로 맞추기"와 "날짜가 바뀌면 그날 기록 불러오기"를 나눠야 한다.
   - `saveRecord`의 `reg_dt`가 아직 입력칸 값이 아니라 `getToday()`를 쓴다.
   - `updateForm`의 반복문은 비어 있다. 5-5a(불러오기)가 있어야 채울 수 있다.
-- DTO의 날짜/시각 타입을 `LocalDate`/`LocalTime`으로 바꾼 뒤(2026-12-04) 저장 요청을 다시 보내 확인하지 않았다. 5-4를 시작할 때 먼저 확인한다.
-- `DataController`의 try/catch는 JSON 파싱 에러를 잡지 못한다. 파싱 에러는 메서드가 실행되기 전에 나기 때문이다.
+- 저장 실패를 처리하지 못한다(5-4.5에서 처리).
+  - 트랜잭션이 없다. 체형기록은 저장됐는데 운동기록 저장에서 실패하면, DB에 반쪽짜리 기록이 남는다.
+  - `DataController`의 `catch`는 에러를 콘솔에 찍고 `null`을 돌려준다. 그래서 브라우저는 실패한 줄 모른다(200 응답). 또 JSON 파싱 에러는 메서드가 실행되기 전에 나기 때문에 이 `catch`가 잡지 못한다.
 - `spring.jpa.open-in-view` 경고가 뜬다. REST API만 쓰므로 보통 `false`로 끈다(선택).
 - MySQL `FLOAT`는 근사값이라 70.3이 70.30000305처럼 읽힐 수 있다. 측정값은 보통 `DECIMAL`을 쓴다. 바꿀지는 사용자가 정한다(선택).
 - `data-spec.md` API 표의 `body_data` 설명을 "body_record 필드(reg_dt 제외)"처럼 구체적으로 적으면 좋다(선택).
@@ -122,7 +130,7 @@ docs/
 | 5 | 백엔드 | Spring Boot + JPA로 이전하고 미니PC에 배포 |
 | + | 보류 | 비교 어노테이션, 방사형 차트 (임시저장/수정 상태는 5-5로 옮김) |
 
-**현재 단계:** 5-3 완료(2026-12-04, 앱 전용 계정으로 MySQL에 접속하고 앱이 정상 실행되는 것을 확인). 다음은 5-4 Entity, Repository로 저장이다. 날짜 입력칸은 화면에만 먼저 추가했다(5-5b 일부). 1·2단계는 2026-12-03에 localStorage로 완료했지만, 이후 저장소를 서버로 바꿨다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
+**현재 단계:** 5-4 완료(2026-12-05). 저장 후 `SELECT`로 체형기록 1행과 운동기록 4행을 확인했고, 같은 날짜로 다시 저장하면 행이 늘지 않고 값만 바뀌는 것도 확인했다. 다음은 5-4.5(서비스와 트랜잭션, 제안 단계)나 5-5a다. 날짜 입력칸은 화면에만 먼저 추가했다(5-5b 일부). 1·2단계는 2026-12-03에 localStorage로 완료했지만, 이후 저장소를 서버로 바꿨다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
 
 5-1(GET으로 JSON 확인)은 따로 하지 않고, 5-2에서 POST 응답을 확인하는 것으로 대신했다. 체형기록과 운동기록을 한 요청으로 보내기로 해서, 5-4와 5-5는 처음부터 두 기록을 함께 다룬다(기존 5-6 "운동기록 반복"은 없앴다).
 
@@ -132,8 +140,17 @@ docs/
 | 5-2 | 프론트에서 POST로 보내기 | 저장 버튼을 누르면 Spring 콘솔에 받은 값이 찍힘 (완료) |
 | 5-2.5 | 빈칸 null 처리 (필수 검사는 빼기) | 빈칸이 있어도 저장되고, 서버에 null로 도착함 (완료) |
 | 5-3 | MySQL 연결 | 앱이 에러 없이 실행됨 (완료) |
-| 5-4 | Entity, Repository로 저장 | DB에서 `SELECT`로 체형기록과 운동기록 행이 보임 |
+| 5-4 | Entity, Repository로 저장 | DB에서 `SELECT`로 체형기록과 운동기록 행이 보임 (완료) |
+| 5-4.5 | 서비스와 트랜잭션 (제안, 사용자 결정 전) | 아래 세 가지가 모두 됨 |
 | 5-5 | 불러오기와 임시저장 | 아래 세 가지가 모두 됨 |
+
+5-4.5는 아래처럼 나눠 진행한다.
+
+| 단계 | 할 일 | 끝났다는 기준 |
+| --- | --- | --- |
+| 5-4.5a | 저장 로직을 `@Service` 클래스로 옮기기 | 동작은 그대로, 컨트롤러는 서비스만 부름 |
+| 5-4.5b | `@Transactional` 붙이기 | 운동기록 저장에서 일부러 에러를 내면 체형기록도 저장되지 않음 |
+| 5-4.5c | try/catch를 정리하고 실패를 브라우저에 알리기 | 실패하면 브라우저 콘솔에 에러 상태코드가 보임 |
 
 5-5는 범위가 넓어서 아래처럼 다시 나눠 진행한다.
 
