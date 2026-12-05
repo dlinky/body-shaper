@@ -4,6 +4,6 @@ import java.time.LocalDate;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface BodyDataRepository extends JpaRepository<BodyDataEntity, LocalDate> {
+public interface BodyDataRepository extends JpaRepository<BodyDataEntity, LocalDate>{
     
 }
