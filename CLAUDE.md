@@ -39,12 +39,13 @@ src/main/resources/
   static/
     index.html              화면 (기록하기 탭만 구현됨, 하단 네비게이션 bottom-nav)
     css/style.css           스타일
-    js/app.js               로직: 입력값을 모아 POST /api/save로 전송
+    js/app.js               로직: 입력값을 모아 POST /api/save로 전송, 실패(response.ok가 false)면 alert
     const.json              고정 데이터: exercise_info, goal(init/min/goal/challenge), exercise_weight
     sample.json             기록 샘플 데이터
     resources/icon/         네비게이션 아이콘 (png, CSS filter로 흰색 처리)
 src/main/java/com/example/bodyshaper/
-  DataController.java       POST /api/save. Repository를 생성자 주입으로 받아 체형기록 1건과 운동기록 여러 건을 저장한 뒤 요청을 그대로 돌려줌
+  DataController.java       POST /api/save. HTTP 요청만 받아 RecordService를 호출함
+  RecordService.java        @Service. @Transactional save(): 체형기록 1건과 운동기록 여러 건을 한 트랜잭션으로 저장하고 요청을 그대로 돌려줌
   DataRequest.java          요청 DTO (regDt: LocalDate, bodyData, exerciseData)
   BodyData.java             체형기록 DTO (record, wakeup/sleep: LocalTime, 숫자는 Float)
   Exercise.java             운동기록 한 행 DTO (record, weight: Float, count_n은 Integer + @JsonProperty)
@@ -92,6 +93,11 @@ docs/
 - **DB 계정은 최소 권한으로 쓴다(2026-12-04).** 앱 계정 `bodyshaper`는 `localhost`에서만 접속하고, `body_shaper` 스키마의 데이터 읽기/쓰기 권한만 가진다. 테이블 생성과 변경은 root가 `Schema.sql`로 한다.
 - **DTO와 Entity는 분리한다(2026-12-05).** DTO(record)는 API로 주고받는 모양이고, Entity(class)는 테이블 한 행의 모양이다. 둘의 모양이 다르기 때문이다. 예를 들어 `reg_dt`는 요청에서는 바깥에 한 번만 있지만 테이블에서는 행마다 있다. Entity는 `(LocalDate regDt, DTO)`를 받는 생성자로 만들고, JPA용으로 `protected` 기본 생성자를 둔다.
 - **운동기록 복합키는 `@EmbeddedId`로 매핑한다(2026-12-05).** 키 클래스 `ExerciseEntityPK`는 `@Embeddable`, `Serializable`, `protected` 기본 생성자, `equals`/`hashCode`를 갖춘다.
+- **계층: Controller → Service → Repository(2026-12-06).** 컨트롤러는 HTTP만 다루고(`@RequestBody` 등 웹 어노테이션은 여기에만 둔다), 서비스는 업무 로직(DTO를 Entity로 바꿔 저장)을 맡는다.
+- **저장은 하나의 트랜잭션으로 묶고, 실패를 삼키지 않는다(2026-12-07).**
+  - `RecordService.save`에 Spring의 `@Transactional`(`org.springframework.transaction.annotation`)을 붙였다.
+  - 서비스에서 try/catch로 예외를 잡지 않는다. catch가 예외를 삼키면 메서드가 정상 종료로 처리되어 commit된다. 2026-12-06 실험에서 체형기록만 바뀐 반쪽 저장과 200 응답을 확인했다.
+  - 예외가 컨트롤러 밖으로 나가면 Spring이 500으로 응답한다. JS는 `fetch`가 500에서도 reject하지 않으므로 `response.ok`로 실패를 확인한다.
 - **백엔드(5단계)를 3·4단계보다 먼저 한다(2026-12-03).** 이미 Spring으로 이전했기 때문이다. 이렇게 하면 탭 화면을 localStorage용과 API용으로 두 번 짜지 않아도 된다.
 
 ## 데이터 규칙
@@ -111,9 +117,7 @@ docs/
   - `app.js`의 `updateForm`이 `init`과 날짜 `change` 이벤트에서 모두 불린다. 이 함수는 입력칸을 오늘로 맞추기 때문에, 다른 날짜를 고르면 다시 오늘로 돌아간다. "처음 열 때 오늘로 맞추기"와 "날짜가 바뀌면 그날 기록 불러오기"를 나눠야 한다.
   - `saveRecord`의 `reg_dt`가 아직 입력칸 값이 아니라 `getToday()`를 쓴다.
   - `updateForm`의 반복문은 비어 있다. 5-5a(불러오기)가 있어야 채울 수 있다.
-- 저장 실패를 처리하지 못한다(5-4.5에서 처리).
-  - 트랜잭션이 없다. 체형기록은 저장됐는데 운동기록 저장에서 실패하면, DB에 반쪽짜리 기록이 남는다.
-  - `DataController`의 `catch`는 에러를 콘솔에 찍고 `null`을 돌려준다. 그래서 브라우저는 실패한 줄 모른다(200 응답). 또 JSON 파싱 에러는 메서드가 실행되기 전에 나기 때문에 이 `catch`가 잡지 못한다.
+- 저장에 성공해도 화면에 아무 표시가 없다. 실패만 alert로 알린다(선택, 써보고 정한다).
 - `spring.jpa.open-in-view` 경고가 뜬다. REST API만 쓰므로 보통 `false`로 끈다(선택).
 - MySQL `FLOAT`는 근사값이라 70.3이 70.30000305처럼 읽힐 수 있다. 측정값은 보통 `DECIMAL`을 쓴다. 바꿀지는 사용자가 정한다(선택).
 - `data-spec.md` API 표의 `body_data` 설명을 "body_record 필드(reg_dt 제외)"처럼 구체적으로 적으면 좋다(선택).
@@ -130,7 +134,7 @@ docs/
 | 5 | 백엔드 | Spring Boot + JPA로 이전하고 미니PC에 배포 |
 | + | 보류 | 비교 어노테이션, 방사형 차트 (임시저장/수정 상태는 5-5로 옮김) |
 
-**현재 단계:** 5-4 완료(2026-12-05). 저장 후 `SELECT`로 체형기록 1행과 운동기록 4행을 확인했고, 같은 날짜로 다시 저장하면 행이 늘지 않고 값만 바뀌는 것도 확인했다. 다음은 5-4.5(서비스와 트랜잭션)이고, 그다음이 5-5a다(2026-12-05 사용자 결정). 날짜 입력칸은 화면에만 먼저 추가했다(5-5b 일부). 1·2단계는 2026-12-03에 localStorage로 완료했지만, 이후 저장소를 서버로 바꿨다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
+**현재 단계:** 5-4.5 완료(2026-12-07). 테스트용 예외로 확인한 결과, 실패하면 DB가 바뀌지 않고 브라우저에 실패가 표시된다. 예외를 지운 뒤 정상 저장도 확인했다. 다음은 5-5a(그날 기록 불러오기)의 1번 순서, 체형기록 GET API다. 날짜 입력칸은 화면에만 먼저 추가했다(5-5b 일부). 1·2단계는 2026-12-03에 localStorage로 완료했지만, 이후 저장소를 서버로 바꿨다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
 
 5-1(GET으로 JSON 확인)은 따로 하지 않고, 5-2에서 POST 응답을 확인하는 것으로 대신했다. 체형기록과 운동기록을 한 요청으로 보내기로 해서, 5-4와 5-5는 처음부터 두 기록을 함께 다룬다(기존 5-6 "운동기록 반복"은 없앴다).
 
@@ -141,7 +145,7 @@ docs/
 | 5-2.5 | 빈칸 null 처리 (필수 검사는 빼기) | 빈칸이 있어도 저장되고, 서버에 null로 도착함 (완료) |
 | 5-3 | MySQL 연결 | 앱이 에러 없이 실행됨 (완료) |
 | 5-4 | Entity, Repository로 저장 | DB에서 `SELECT`로 체형기록과 운동기록 행이 보임 (완료) |
-| 5-4.5 | 서비스와 트랜잭션 | 아래 세 가지가 모두 됨 |
+| 5-4.5 | 서비스와 트랜잭션 | 아래 세 가지가 모두 됨 (완료) |
 | 5-5 | 불러오기와 임시저장 | 아래 세 가지가 모두 됨 |
 
 5-4.5는 아래처럼 나눠 진행한다.
@@ -157,6 +161,14 @@ docs/
 | 단계 | 할 일 | 끝났다는 기준 |
 | --- | --- | --- |
 | 5-5a | GET으로 그날 기록 불러오기 | 새로고침하면 DB 값이 폼에 채워짐 |
+
+5-5a는 아래 순서로 진행한다. 응답 JSON은 요청과 같은 모양(`reg_dt`, `body_data`, `exercise_data`)으로 만드는 것을 권했다.
+
+| 순서 | 할 일 | 끝났다는 기준 |
+| --- | --- | --- |
+| 1 | GET API (체형기록만) | 브라우저 주소창에 날짜를 넣어 열면 JSON이 보임 |
+| 2 | 운동기록도 응답에 넣기 (복합키 안의 `regDt`로 조회) | 같은 주소에서 운동 4건이 함께 보임 |
+| 3 | JS에서 불러와 폼 채우기 | 새로고침하면 폼에 값이 채워짐 |
 | 5-5b | 날짜 입력칸 (기본값 오늘) | 날짜를 바꾸면 그날 기록이 불러와지고, 그 날짜로 저장됨 |
 | 5-5c | 빈 필수 칸 표시 | 불러온 값 중 필수인데 null인 칸이 연한 빨간색으로 표시됨 |
 
