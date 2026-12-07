@@ -19,7 +19,7 @@
 
 | 탭 | 기능 | 상태 |
 | --- | --- | --- |
-| 기록하기 | 하루치 체형기록과 운동기록 입력 | DB 저장 완료, 불러오기 전 |
+| 기록하기 | 하루치 체형기록과 운동기록 입력 | DB 저장과 조회 API 완료, 화면에 불러오기 전 |
 | 대시보드 | 목표치 대비 진행도 (꺾은선 차트, 방사형 차트) | 미착수 |
 | 체형기록 | 체형기록 추이 | 미착수 |
 | 운동기록 | 운동기록 추이 | 미착수 |
@@ -44,16 +44,16 @@ src/main/resources/
     sample.json             기록 샘플 데이터
     resources/icon/         네비게이션 아이콘 (png, CSS filter로 흰색 처리)
 src/main/java/com/example/bodyshaper/
-  DataController.java       POST /api/save. HTTP 요청만 받아 RecordService를 호출함
-  RecordService.java        @Service. @Transactional save(): 체형기록 1건과 운동기록 여러 건을 한 트랜잭션으로 저장하고 요청을 그대로 돌려줌
-  DataRequest.java          요청 DTO (regDt: LocalDate, bodyData, exerciseData)
+  DataController.java       POST /api/save, GET /api/load?regDt=yyyy-MM-dd. HTTP 요청만 받아 RecordService를 호출함
+  RecordService.java        @Service. save(): 한 트랜잭션으로 저장. load(): @Transactional(readOnly = true), 그날 기록을 DataRequest 모양으로 반환
+  DataRequest.java          요청/응답 DTO (regDt: LocalDate, bodyData, exerciseData). 이름과 달리 응답에도 쓴다
   BodyData.java             체형기록 DTO (record, wakeup/sleep: LocalTime, 숫자는 Float)
   Exercise.java             운동기록 한 행 DTO (record, weight: Float, count_n은 Integer + @JsonProperty)
-  BodyDataEntity.java       body_record Entity (@Id regDt, 생성자 (LocalDate, BodyData))
+  BodyDataEntity.java       body_record Entity (@Id regDt, 생성자 (LocalDate, BodyData), toBodyData())
   BodyDataRepository.java   JpaRepository<BodyDataEntity, LocalDate>
-  ExerciseEntity.java       exercise_record Entity (@EmbeddedId id, count_n은 @Column(name="count_n"))
-  ExerciseEntityPK.java     복합키 (@Embeddable, regDt + exerciseId, equals/hashCode)
-  ExerciseRepository.java   JpaRepository<ExerciseEntity, ExerciseEntityPK>
+  ExerciseEntity.java       exercise_record Entity (@EmbeddedId id, count_n은 @Column(name="count_n"), toExercise())
+  ExerciseEntityPK.java     복합키 (@Embeddable, regDt + exerciseId, equals/hashCode, getter)
+  ExerciseRepository.java   JpaRepository<ExerciseEntity, ExerciseEntityPK>, List findByIdRegDt(LocalDate)
 docs/
   data-spec.md      데이터 명세 (테이블: body_record, exercise_info, exercise_record, goal)
   layout-spec.md    레이아웃 명세 (일부 내용이 실제 구현과 다름, 아래 참고)
@@ -87,12 +87,16 @@ docs/
   - 빨간색 표시는 null을 대신하지 않는다. 불러온 값이 null이어야 "입력 안 함"을 판단할 수 있다.
   - 주의: 하루 1건을 덮어쓰기 때문에, 폼이 빈 상태로 다시 저장하면 앞서 입력한 값이 null로 덮인다. 그래서 임시저장은 5-5(그날 기록 불러와서 폼 채우기)가 있어야 안전하다.
 - **밀린 입력은 날짜 입력칸으로 처리한다(2026-12-04).** `<input type="date">`를 두고 기본값을 오늘로 한다. `reg_dt`는 이 입력칸의 값을 쓴다. 다음날 밀린 입력, 자정 넘어 기록하는 경우, 지난 기록 수정을 모두 해결한다. "새벽 4시 전은 전날" 같은 하루 경계 방식은 쓰지 않는다. 입력칸과 기본값(오늘)은 2026-12-04에 추가했다. 날짜를 바꿨을 때의 동작과 `reg_dt` 반영은 5-5b에서 한다.
-- **테이블은 `Schema.sql`로 직접 만든다(2026-12-04).** JPA `ddl-auto`는 설정하지 않았다(기본값 none). 5-4에서 `validate`로 설정하면 Entity와 테이블이 다를 때 앱이 시작하면서 알려준다.
+- **테이블은 `Schema.sql`로 직접 만든다(2026-12-04).** JPA `ddl-auto`는 `validate`로 설정했다(2026-12-05). Entity와 테이블이 다르면 앱이 시작하면서 알려준다.
 - **DB 타입(2026-12-04):** `reg_dt`는 `DATE`(Java `LocalDate`), `wakeup`/`sleep`은 `TIME`(Java `LocalTime`), 측정값과 무게는 `FLOAT`(Java `Float`), 횟수는 `INT`(Java `Integer`)다. `reg_dt`와 `exercise_id` 외에는 모두 null을 허용한다(빈칸 null 결정). PK는 `body_record(reg_dt)`, `exercise_record(reg_dt, exercise_id)`다. JSON에서는 날짜와 시각을 계속 문자열로 주고받으므로 명세의 string 표기는 그대로 둔다.
 - **운동 무게는 소수를 허용한다(2026-12-04).** 2.5kg 같은 무게가 있기 때문이다.
 - **DB 계정은 최소 권한으로 쓴다(2026-12-04).** 앱 계정 `bodyshaper`는 `localhost`에서만 접속하고, `body_shaper` 스키마의 데이터 읽기/쓰기 권한만 가진다. 테이블 생성과 변경은 root가 `Schema.sql`로 한다.
 - **DTO와 Entity는 분리한다(2026-12-05).** DTO(record)는 API로 주고받는 모양이고, Entity(class)는 테이블 한 행의 모양이다. 둘의 모양이 다르기 때문이다. 예를 들어 `reg_dt`는 요청에서는 바깥에 한 번만 있지만 테이블에서는 행마다 있다. Entity는 `(LocalDate regDt, DTO)`를 받는 생성자로 만들고, JPA용으로 `protected` 기본 생성자를 둔다.
 - **운동기록 복합키는 `@EmbeddedId`로 매핑한다(2026-12-05).** 키 클래스 `ExerciseEntityPK`는 `@Embeddable`, `Serializable`, `protected` 기본 생성자, `equals`/`hashCode`를 갖춘다.
+- **조회 API(2026-12-07): `GET /api/load?regDt=yyyy-MM-dd`.** `@RequestParam`을 쓴다. 쿼리 이름은 Jackson 설정과 무관해서 Java 매개변수 이름(`regDt`) 그대로다. 응답은 저장 요청과 같은 모양(`reg_dt`, `body_data`, `exercise_data`)이다. 기록이 없는 날은 `body_data: null`, `exercise_data: []`다.
+  - Entity → DTO 변환은 Entity 안의 `to...()` 메서드로 한다(저장 때의 "DTO를 받는 생성자"와 반대 방향).
+  - 체형기록은 `findById(...).map(Entity::to...).orElse(null)`, 운동기록은 `findByIdRegDt(...).stream().map(...).toList()`로 꺼낸다.
+  - 운동기록은 운동 id를 하나씩 돌리지 않고, 복합키 안의 `regDt`로 한 번에 조회한다(Spring Data 메서드 이름 쿼리, 경로는 필드 이름 `id` + `RegDt`). 쿼리 1번이고, 서버가 프론트의 `const.json`에 의존하지 않는다.
 - **계층: Controller → Service → Repository(2026-12-06).** 컨트롤러는 HTTP만 다루고(`@RequestBody` 등 웹 어노테이션은 여기에만 둔다), 서비스는 업무 로직(DTO를 Entity로 바꿔 저장)을 맡는다.
 - **저장은 하나의 트랜잭션으로 묶고, 실패를 삼키지 않는다(2026-12-07).**
   - `RecordService.save`에 Spring의 `@Transactional`(`org.springframework.transaction.annotation`)을 붙였다.
@@ -117,6 +121,7 @@ docs/
   - `app.js`의 `updateForm`이 `init`과 날짜 `change` 이벤트에서 모두 불린다. 이 함수는 입력칸을 오늘로 맞추기 때문에, 다른 날짜를 고르면 다시 오늘로 돌아간다. "처음 열 때 오늘로 맞추기"와 "날짜가 바뀌면 그날 기록 불러오기"를 나눠야 한다.
   - `saveRecord`의 `reg_dt`가 아직 입력칸 값이 아니라 `getToday()`를 쓴다.
   - `updateForm`의 반복문은 비어 있다. 5-5a(불러오기)가 있어야 채울 수 있다.
+- `DataRequest`가 응답에도 쓰여서 이름과 역할이 어긋난다. `RecordDto`처럼 바꾸는 것을 고려한다(선택).
 - 저장에 성공해도 화면에 아무 표시가 없다. 실패만 alert로 알린다(선택, 써보고 정한다).
 - `spring.jpa.open-in-view` 경고가 뜬다. REST API만 쓰므로 보통 `false`로 끈다(선택).
 - MySQL `FLOAT`는 근사값이라 70.3이 70.30000305처럼 읽힐 수 있다. 측정값은 보통 `DECIMAL`을 쓴다. 바꿀지는 사용자가 정한다(선택).
@@ -134,7 +139,7 @@ docs/
 | 5 | 백엔드 | Spring Boot + JPA로 이전하고 미니PC에 배포 |
 | + | 보류 | 비교 어노테이션, 방사형 차트 (임시저장/수정 상태는 5-5로 옮김) |
 
-**현재 단계:** 5-4.5 완료(2026-12-07). 테스트용 예외로 확인한 결과, 실패하면 DB가 바뀌지 않고 브라우저에 실패가 표시된다. 예외를 지운 뒤 정상 저장도 확인했다. 다음은 5-5a(그날 기록 불러오기)의 1번 순서, 체형기록 GET API다. 날짜 입력칸은 화면에만 먼저 추가했다(5-5b 일부). 1·2단계는 2026-12-03에 localStorage로 완료했지만, 이후 저장소를 서버로 바꿨다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
+**현재 단계:** 5-5a의 1~2번 순서 완료(2026-12-07). 브라우저에서 `/api/load?regDt=...`를 열어 체형기록과 운동기록 4건, 기록이 없는 날의 null/빈 배열 응답을 확인했다. 다음은 5-5a의 3번 순서, JS에서 불러와 폼 채우기다. 5-4.5(서비스와 트랜잭션)도 2026-12-07에 완료했다. 날짜 입력칸은 화면에만 먼저 추가했다(5-5b 일부). 1·2단계는 2026-12-03에 localStorage로 완료했지만, 이후 저장소를 서버로 바꿨다. 0단계 문서 정리는 완료 여부를 확인하지 못했다.
 
 5-1(GET으로 JSON 확인)은 따로 하지 않고, 5-2에서 POST 응답을 확인하는 것으로 대신했다. 체형기록과 운동기록을 한 요청으로 보내기로 해서, 5-4와 5-5는 처음부터 두 기록을 함께 다룬다(기존 5-6 "운동기록 반복"은 없앴다).
 
@@ -161,16 +166,16 @@ docs/
 | 단계 | 할 일 | 끝났다는 기준 |
 | --- | --- | --- |
 | 5-5a | GET으로 그날 기록 불러오기 | 새로고침하면 DB 값이 폼에 채워짐 |
+| 5-5b | 날짜 입력칸 (기본값 오늘) | 날짜를 바꾸면 그날 기록이 불러와지고, 그 날짜로 저장됨 |
+| 5-5c | 빈 필수 칸 표시 | 불러온 값 중 필수인데 null인 칸이 연한 빨간색으로 표시됨 |
 
-5-5a는 아래 순서로 진행한다. 응답 JSON은 요청과 같은 모양(`reg_dt`, `body_data`, `exercise_data`)으로 만드는 것을 권했다.
+5-5a는 아래 순서로 진행한다.
 
 | 순서 | 할 일 | 끝났다는 기준 |
 | --- | --- | --- |
-| 1 | GET API (체형기록만) | 브라우저 주소창에 날짜를 넣어 열면 JSON이 보임 |
-| 2 | 운동기록도 응답에 넣기 (복합키 안의 `regDt`로 조회) | 같은 주소에서 운동 4건이 함께 보임 |
+| 1 | GET API (체형기록만) | 브라우저 주소창에 날짜를 넣어 열면 JSON이 보임 (완료) |
+| 2 | 운동기록도 응답에 넣기 (복합키 안의 `regDt`로 조회) | 같은 주소에서 운동 4건이 함께 보임 (완료) |
 | 3 | JS에서 불러와 폼 채우기 | 새로고침하면 폼에 값이 채워짐 |
-| 5-5b | 날짜 입력칸 (기본값 오늘) | 날짜를 바꾸면 그날 기록이 불러와지고, 그 날짜로 저장됨 |
-| 5-5c | 빈 필수 칸 표시 | 불러온 값 중 필수인데 null인 칸이 연한 빨간색으로 표시됨 |
 
 ## 작업 규칙
 
