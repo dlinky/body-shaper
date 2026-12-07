@@ -2,7 +2,11 @@ package com.example.bodyshaper;
 
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.LocalDate;
+
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -13,6 +17,11 @@ public class DataController {
 
     public DataController(RecordService recordService) {
         this.recordService = recordService;
+    }
+    
+    @GetMapping("/load")
+    public DataRequest load(@RequestParam LocalDate regDt) {
+        return recordService.load(regDt);
     }
 
     @PostMapping("/save")

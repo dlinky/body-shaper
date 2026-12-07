@@ -48,5 +48,12 @@ public class BodyDataEntity {
         this.sleep = bodyData.sleep();
     }
 
-    
+    public BodyData toBodyData() {
+        return new BodyData(
+            this.wakeup, this.weight, this.fat,
+            this.muscle, this.belly, this.chest,
+            this.shoulder, this.vfl, this.protein,
+            this.aerobic, this.exercise, this.snack, this.sleep
+        );
+    }
 }

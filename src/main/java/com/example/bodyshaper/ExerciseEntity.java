@@ -29,4 +29,11 @@ public class ExerciseEntity {
         this.count2 = exercise.count2();
         this.count3 = exercise.count3();
     }
+
+    public Exercise toExercise() {
+        return new Exercise(
+            this.id.getExerciseId(), this.weight,
+            this.count1, this.count2, this.count3
+        );
+    }
 }

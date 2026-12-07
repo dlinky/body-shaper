@@ -45,5 +45,13 @@ public class ExerciseEntityPK implements Serializable {
         return true;
     }
 
+    public LocalDate getRegDt() {
+        return regDt;
+    }
+
+    public int getExerciseId() {
+        return exerciseId;
+    }
+    
     
 }
