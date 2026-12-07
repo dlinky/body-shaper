@@ -2,6 +2,8 @@ package com.example.bodyshaper;
 
 import org.springframework.stereotype.Service;
 
+import org.springframework.transaction.annotation.Transactional;
+
 @Service
 public class RecordService {
     private final BodyDataRepository bodyDataRepository;
@@ -15,17 +17,12 @@ public class RecordService {
         this.exerciseRepository = exerciseDataRepository;
     }
 
+    @Transactional
     public DataRequest save(DataRequest request) {
-        try {
-            System.out.println(request);
-            bodyDataRepository.save(new BodyDataEntity(request.regDt(), request.bodyData()));
-            for (Exercise exercise : request.exerciseData()) {
-                exerciseRepository.save(new ExerciseEntity(request.regDt(), exercise));
-            }
-            return request;
-        } catch (Exception e) {
-            System.out.println("에러 발생: "+e);
-            return null;
+        bodyDataRepository.save(new BodyDataEntity(request.regDt(), request.bodyData()));
+        for (Exercise exercise : request.exerciseData()) {
+            exerciseRepository.save(new ExerciseEntity(request.regDt(), exercise));
         }
+        return request;
     }
 }

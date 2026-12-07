@@ -124,19 +124,14 @@ async function saveRecord() {
       "exercise_data": exerciseData
     };
   
-    console.log(JSON.stringify(data));
-  
     try {
       const response = await fetch("/api/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       });
-      const answer = await response.json().catch(() => ({}));
-      console.log("answer: ", answer);
-    } catch (error) {
-      console.log("error", "전송 실패");
-    }
+      if (!response.ok) alert("저장 실패");
+    } catch (error) {console.log("서버 통신 실패: " + error);}
   }
 }
 
