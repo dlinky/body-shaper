@@ -51,19 +51,17 @@ function renderExerciseRows(exerciseInfo) {
 }
 
 async function updateForm() {
-  const today = getToday();
-  inputDate.value = today;
-  for (const column of bodyForm.childNodes) {
-    for (const item of column.childNodes) {
-
-    }
-  }
+  let data = {};
+  const response = await fetch("/api/load"+"?regDt="+inputDate.value);
+  if (!response.ok) console.log("데이터가 수신되지 않았습니다.");
+  else data = await response.json();
+  console.log(data);
 }
 
 async function init() {
+  inputDate.value = new Date();
   constData = await loadJSON("./const.json");
   renderExerciseRows(constData.exercise_info);
-  updateForm();
 }
 
 async function loadJSON(path) {
