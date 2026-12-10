@@ -55,19 +55,50 @@ async function updateForm() {
   const response = await fetch("/api/load"+"?regDt="+inputDate.value);
   if (!response.ok) console.log("데이터가 수신되지 않았습니다.");
   else data = await response.json();
-  console.log(data);
+  //console.log(data);
+  setBodyRecord(data.body_data);
+  setExerciseRecord(data.exercise_data);
 }
 
 async function init() {
-  inputDate.value = new Date();
+  inputDate.value = getToday();
   constData = await loadJSON("./const.json");
   renderExerciseRows(constData.exercise_info);
+  updateForm();
 }
 
 async function loadJSON(path) {
   const response = await fetch(path);
   const data = await response.json().then((data) => {return data;});
   return data;
+}
+
+function setBodyRecord(bodyData) {
+  const keys = ['wakeup', 'weight', 'fat', 'muscle', 'belly', 'chest', 'shoulder', 'vfl', 'protein', 'aerobic', 'exercise', 'snack', 'sleep'];
+  for (const key of keys) {
+    if (bodyData == null) continue;
+
+    const item = document.querySelector("#"+key);
+    if (item.type === "time") {
+      item.value = bodyData[key];
+    } else if (item.type === "number") {
+      item.value = String(bodyData[key]);
+    } else if (item.type === "checkbox") {
+      item.checked = bodyData[key];
+    }
+  }
+}
+
+function setExerciseRecord(exerciseData) {
+  if (exerciseData == null) return;
+  for (const exercise of constData["exercise_info"]) {
+    row = exerciseData[exercise.id-1];
+    document.querySelector("#exer"+exercise.id+"Weight").value = String(row["weight"]);
+    for (let i=1; i<=row["set_count"]; i++) {
+      console.log(row["count_"+i]);
+      document.querySelector("#exer"+exercise.id+"Count"+i).value = String(row["count_"+i]);
+    }
+  }
 }
 
 function getBodyRecord() {
@@ -113,11 +144,10 @@ async function saveRecord() {
   const result = confirm("정말 저장하시겠습니까?");
   
   if (result) {
-    const today = getToday();
     const bodyData = getBodyRecord();
     const exerciseData = getExerciseRecord();
     const data = {
-      "reg_dt": today,
+      "reg_dt": inputDate.value,
       "body_data": bodyData,
       "exercise_data": exerciseData
     };
