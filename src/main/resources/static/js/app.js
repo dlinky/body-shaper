@@ -51,11 +51,24 @@ function renderExerciseRows(exerciseInfo) {
 }
 
 async function updateForm() {
+  bodyForm.reset();
+  exerciseForm.reset();
   let data = {};
-  const response = await fetch("/api/load"+"?regDt="+inputDate.value);
-  if (!response.ok) console.log("데이터가 수신되지 않았습니다.");
-  else data = await response.json();
-  //console.log(data);
+  saveBtn.disabled = true;
+
+  try {
+    const response = await fetch("/api/load"+"?regDt="+inputDate.value);
+    if (!response.ok) {
+      alert("데이터가 수신되지 않았습니다.");
+      return;
+    } else {
+      saveBtn.disabled = false;
+      data = await response.json();
+    }
+  } catch (error) {
+    console.log("서버 연결 실패"+error);
+    return;
+  }
   setBodyRecord(data.body_data);
   setExerciseRecord(data.exercise_data);
 }
@@ -82,7 +95,7 @@ function setBodyRecord(bodyData) {
     if (item.type === "time") {
       item.value = bodyData[key];
     } else if (item.type === "number") {
-      item.value = String(bodyData[key]);
+      item.value = bodyData[key];
     } else if (item.type === "checkbox") {
       item.checked = bodyData[key];
     }
@@ -90,13 +103,12 @@ function setBodyRecord(bodyData) {
 }
 
 function setExerciseRecord(exerciseData) {
-  if (exerciseData == null) return;
-  for (const exercise of constData["exercise_info"]) {
-    row = exerciseData[exercise.id-1];
-    document.querySelector("#exer"+exercise.id+"Weight").value = String(row["weight"]);
-    for (let i=1; i<=row["set_count"]; i++) {
-      console.log(row["count_"+i]);
-      document.querySelector("#exer"+exercise.id+"Count"+i).value = String(row["count_"+i]);
+  for (const row of exerciseData) {
+    const exercise = constData["exercise_info"].find((item) => item.id == row["exercise_id"]);
+
+    document.querySelector("#exer"+exercise.id+"Weight").value = row["weight"];
+    for (let i=1; i<=exercise.set_count; i++) {
+      document.querySelector("#exer"+exercise.id+"Count"+i).value = row["count_"+i];
     }
   }
 }
