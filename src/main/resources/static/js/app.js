@@ -53,6 +53,10 @@ function renderExerciseRows(exerciseInfo) {
 async function updateForm() {
   bodyForm.reset();
   exerciseForm.reset();
+  const itemsBlank = document.querySelectorAll(".input-blank");
+  for (const itemBlank of itemsBlank) {
+    itemBlank.classList.remove("input-blank");
+  }
   let data = {};
   saveBtn.disabled = true;
 
@@ -87,11 +91,15 @@ async function loadJSON(path) {
 }
 
 function setBodyRecord(bodyData) {
+  if (bodyData == null) return;
   const keys = ['wakeup', 'weight', 'fat', 'muscle', 'belly', 'chest', 'shoulder', 'vfl', 'protein', 'aerobic', 'exercise', 'snack', 'sleep'];
   for (const key of keys) {
-    if (bodyData == null) continue;
-
     const item = document.querySelector("#"+key);
+    if (bodyData[key] == null) {
+      item.classList.add("input-blank");
+      continue;
+    }
+
     if (item.type === "time") {
       item.value = bodyData[key];
     } else if (item.type === "number") {
@@ -106,9 +114,12 @@ function setExerciseRecord(exerciseData) {
   for (const row of exerciseData) {
     const exercise = constData["exercise_info"].find((item) => item.id == row["exercise_id"]);
 
-    document.querySelector("#exer"+exercise.id+"Weight").value = row["weight"];
+    if (row["weight"] == null) document.querySelector("#exer"+exercise.id+"Weight").classList.add("input-blank");
+    else document.querySelector("#exer"+exercise.id+"Weight").value = row["weight"];
+
     for (let i=1; i<=exercise.set_count; i++) {
-      document.querySelector("#exer"+exercise.id+"Count"+i).value = row["count_"+i];
+      if (row["count_"+i] == null) document.querySelector("#exer"+exercise.id+"Count"+i).classList.add("input-blank");
+      else document.querySelector("#exer"+exercise.id+"Count"+i).value = row["count_"+i];
     }
   }
 }

@@ -71,6 +71,10 @@ main {
     text-align: center;
 }
 
+.input-blank {
+    background-color: lightpink;
+}
+
 .exer-row input {
     width: 3em;
     text-align: center;
