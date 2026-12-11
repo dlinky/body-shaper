@@ -16,24 +16,42 @@ Tailscale (암호화된 가상 사설망, 내 기기만 접속 가능)
 - 공유기 포트포워딩은 하지 않는다. 인터넷 쪽에서 보면 열린 포트가 없다.
 - 앱에 로그인이 없으므로 "내 기기만 접속 가능"은 Tailscale이 보장한다.
 
-## 미니PC로 가져갈 것
+## 배포 방식: 미니PC에서 clone하고 직접 빌드한다
 
-| 파일 | 위치 (개발 PC) | 비고 |
+jar를 옮기지 않고, 미니PC에서 저장소를 clone해서 `gradlew bootJar`로 빌드한다. 나중에 코드를 고쳤을 때 `git pull`과 빌드만 하면 돼서 업데이트가 편하다.
+
+| 준비물 | 얻는 방법 | 비고 |
 | --- | --- | --- |
-| `BodyShaper-0.0.1-SNAPSHOT.jar` | `build/libs/` | `gradlew bootJar`로 만든다 |
-| `.env` | 프로젝트 최상위 | DB 비밀번호. git에 없으므로 직접 복사한다. 미니PC의 MySQL 비밀번호를 다르게 정했다면 그 값으로 고친다 |
-| `Schema.sql` | 프로젝트 최상위 | 테이블 생성용 |
+| 소스 코드 | `git clone` | `Schema.sql`도 여기 들어 있다 |
+| jar | 미니PC에서 `gradlew bootJar` | `build/libs/`에 생긴다 |
+| `.env` | 개발 PC에서 직접 복사 (아래 참고) | DB 비밀번호. gitignore 대상이라 clone해도 없다. 미니PC의 MySQL 비밀번호를 다르게 정했다면 그 값으로 고친다 |
 
-미니PC에서는 앱 폴더를 하나 정해 jar와 `.env`를 **같은 폴더**에 둔다(예: `C:\bodyshaper\`).
+**앱 폴더는 clone한 프로젝트 최상위다.** `.env`도 여기에 두고, 앱도 여기서 실행한다.
+
+### `.env` 복사 (scp)
+
+미니PC의 Git Bash에서 개발 PC의 파일을 가져온다. 개발 PC에 OpenSSH 서버(`sshd`)가 켜져 있어야 한다.
+
+```
+scp <사용자>@<개발PC Tailscale IP>:C:/dev/projects/BodyShaper/.env <미니PC 프로젝트 경로>/.env
+```
+
+- **원격 경로(`:` 뒤)는 Windows 형식(`C:/...`)으로 쓴다.** `/c/dev/...`는 Git Bash에서만 통하는 표기다. 원격 경로는 개발 PC의 OpenSSH 서버가 그대로 받아서 해석하므로 Git Bash의 변환을 받지 못한다. 그래서 "파일을 찾을 수 없다"는 에러가 난다.
+- 로컬 경로(미니PC 쪽)는 Git Bash가 해석하므로 `/c/...` 표기를 써도 된다.
+- 역슬래시(`\`)는 Git Bash에서 이스케이프 문자라서 쓰지 않는다.
+- 복사가 끝나면 개발 PC의 `sshd` 서비스는 꺼둬도 된다(선택).
+- 메모장으로 `DB_PASSWORD=...` 한 줄을 직접 만들어도 된다.
 
 ---
 
 ## 5-6b. Java와 MySQL 준비
 
-### 1) Java 25 이상 설치
+### 1) JDK 25 이상과 Git 설치
 
-- jar가 Java 25로 컴파일되어 있다(`build.gradle`의 toolchain). 17 같은 낮은 버전으로 실행하면 `UnsupportedClassVersionError`가 난다(class file version 69 = Java 25).
-- 실행만 하면 되므로 JRE여도 된다.
+- 미니PC에서 빌드하므로 JRE가 아니라 **JDK**가 필요하다(컴파일러가 있어야 한다).
+- `build.gradle`의 toolchain이 25다. `settings.gradle`에 JDK 자동 다운로드 플러그인(foojay resolver)이 없어서, Gradle은 **설치된 JDK 중에서** 25를 찾는다. `JAVA_HOME`을 JDK 25 경로로 잡아두면 확실하다.
+- 17 같은 낮은 버전의 `java`로 jar를 실행하면 `UnsupportedClassVersionError`가 난다(class file version 69 = Java 25). 개발 PC에서 실제로 겪었다.
+- Gradle은 따로 설치하지 않는다. `gradlew`(Gradle wrapper)가 처음 실행될 때 내려받는다(인터넷 필요).
 - **확인:** 새 터미널에서 `java -version`을 입력했을 때 25 이상이 나온다. 다른 버전이 나오면 `where java`로 PATH 순서를 확인한다.
 
 ### 2) MySQL 8.0 설치
@@ -53,9 +71,11 @@ Tailscale (암호화된 가상 사설망, 내 기기만 접속 가능)
 
 ## 5-6c. 앱 실행과 Tailscale 접속
 
-### 4) 미니PC에서 앱 실행
+### 4) 미니PC에서 빌드하고 실행
 
-- 앱 폴더(`C:\bodyshaper\`)로 이동한 다음 `java -jar`로 실행한다.
+- 프로젝트 최상위에서 `gradlew bootJar`로 빌드한다.
+  - **`build`가 아니라 `bootJar`를 쓴다.** `build`는 테스트도 돌리는데, `BodyShaperApplicationTests`(contextLoads)는 앱을 실제로 띄워 보는 테스트라서 DB나 `.env`에 문제가 있으면 빌드까지 실패한다.
+- **프로젝트 최상위에서** `java -jar build/libs/BodyShaper-0.0.1-SNAPSHOT.jar`로 실행한다.
 - **`.env`는 "실행한 위치(현재 폴더)"를 기준으로 찾는다**(`optional:file:.env`). 다른 폴더에서 실행하면 비밀번호를 못 읽어서 DB 접속이 실패한다.
 - **확인:** 미니PC의 브라우저에서 `http://localhost:8080`으로 저장과 불러오기가 된다.
 
@@ -98,8 +118,8 @@ Tailscale (암호화된 가상 사설망, 내 기기만 접속 가능)
 ### 9) 작업 스케줄러로 jar 자동 실행
 
 - 작업 스케줄러에서 새 작업을 만들고, 트리거는 "시스템 시작 시"로 한다.
-- 동작에는 `java`(Java 25 경로를 직접 지정하면 PATH 순서 문제를 피할 수 있다)와 인수 `-jar ...jar`를 넣는다.
-- **"시작 위치(Start in)"에 앱 폴더를 꼭 넣는다.** 비워두면 `.env`를 못 찾는다(4번 참고).
+- 동작에는 `java`(Java 25 경로를 직접 지정하면 PATH 순서 문제를 피할 수 있다)와 인수 `-jar build\libs\BodyShaper-0.0.1-SNAPSHOT.jar`를 넣는다.
+- **"시작 위치(Start in)"에 앱 폴더(프로젝트 최상위)를 꼭 넣는다.** 비워두면 `.env`를 못 찾는다(4번 참고).
 - "사용자의 로그온 여부에 관계없이 실행"을 선택한다.
 - **관리자 계정이나 "가장 높은 수준의 권한으로 실행"은 쓰지 않는다.** 만약 앱이 뚫리더라도 피해가 그 사용자 권한 안에서 끝나게 하기 위해서다.
 - 로그를 남기고 싶으면 `.bat` 파일을 만들어 출력을 파일로 보내는 방법도 있다(선택).
@@ -114,10 +134,14 @@ Tailscale (암호화된 가상 사설망, 내 기기만 접속 가능)
 
 ### 앱 업데이트
 
-1. 개발 PC에서 `gradlew bootJar`로 다시 빌드한다.
-2. 미니PC에서 실행 중인 앱을 끈다(작업 스케줄러로 실행했다면 작업 종료).
-3. jar 파일을 바꿔 넣고 다시 실행한다.
-- 테이블 구조를 바꿨다면, jar를 바꾸기 전에 미니PC의 MySQL에도 root로 같은 변경을 적용한다. `ddl-auto: validate`라서 Entity와 테이블이 다르면 앱이 시작하지 않는다.
+개발 PC에서 고친 코드를 푸시한 다음, 미니PC에서 아래 순서로 한다.
+
+1. 실행 중인 앱을 끈다(작업 스케줄러로 실행했다면 작업 종료). 켜둔 채로 빌드하면 jar 파일이 사용 중이라 덮어쓰지 못할 수 있다.
+2. 프로젝트 최상위에서 `git pull`을 한다.
+3. `gradlew bootJar`로 다시 빌드한다.
+4. 다시 실행한다.
+- `.env`는 gitignore 대상이라 `git pull`이 건드리지 않는다. `git status`에 `.env`가 보이면 커밋하지 않게 조심한다.
+- 테이블 구조를 바꿨다면, 새 jar를 실행하기 전에 미니PC의 MySQL에도 root로 같은 변경을 적용한다. `ddl-auto: validate`라서 Entity와 테이블이 다르면 앱이 시작하지 않는다.
 
 ### 백업 (선택)
 

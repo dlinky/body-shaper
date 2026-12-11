@@ -112,7 +112,8 @@ docs/
   - 도메인: 사용자가 Cloudflare에서 관리하는 도메인에 A 레코드(DNS only)를 만들어 미니PC의 Tailscale IP(`100.x.y.z`)를 가리킨다. 문서에는 실제 도메인을 적지 않고 `body.<도메인>`으로 쓴다.
   - MySQL 3306은 외부에 열지 않는다. 앱은 관리자 권한으로 실행하지 않는다.
 - **실행 환경은 Java 25다(2026-12-10).** `build.gradle` toolchain이 25라서 jar도 25로 컴파일된다(class file version 69). 개발 PC는 `JAVA_HOME`이 jdk-25지만 PATH에서는 Adoptium 17이 먼저 잡혀서, `java -jar`로 실행하면 `UnsupportedClassVersionError`가 난다. 이때는 25의 경로를 직접 지정해서 실행한다. 미니PC에는 25 이상을 설치한다.
-- **`.env`는 실행한 위치(현재 폴더)를 기준으로 찾는다.** jar와 `.env`를 같은 폴더에 두고 그 폴더에서 실행한다. 작업 스케줄러로 실행할 때는 "시작 위치"를 지정한다.
+- **`.env`는 실행한 위치(현재 폴더)를 기준으로 찾는다.** 프로젝트 최상위에 `.env`를 두고 그 폴더에서 실행한다. 작업 스케줄러로 실행할 때는 "시작 위치"를 지정한다.
+- **미니PC에서는 clone해서 직접 빌드한다(2026-12-11).** jar를 옮기지 않고 `git pull` + `gradlew bootJar`로 업데이트한다. 그래서 미니PC에는 JRE가 아니라 JDK 25가 필요하다. `build`는 contextLoads 테스트가 DB를 요구하므로 `bootJar`를 쓴다. `.env`는 개발 PC에서 scp로 복사했다(원격 경로는 `C:/...` 형식, `/c/...`는 Git Bash 전용 표기라 원격에서 안 통함).
 - **백엔드(5단계)를 3·4단계보다 먼저 한다(2026-12-03).** 이미 Spring으로 이전했기 때문이다. 이렇게 하면 탭 화면을 localStorage용과 API용으로 두 번 짜지 않아도 된다.
 
 ## 데이터 규칙
