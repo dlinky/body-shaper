@@ -36,9 +36,10 @@ server/                 Spring Boot
   db/schema.sql         테이블 10개 생성 (root로 실행, 기존 테이블 삭제함)
   db/seed.sql           시드 데이터 (schema.sql 다음에 root로 실행)
   src/main/java/com/example/bodyshaper/
-    common/             에러 응답(ApiExceptionHandler, ApiError, NotFoundException), /api/health
+    common/             에러 응답(ApiExceptionHandler, ApiError, NotFound/BadRequest/ConflictException), ClockConfig, /api/health
     body/               체형기록 Entity, Repository, Service, Controller, Dto
     goal/               목표치 (읽기 전용, 서비스 없음)
+    workout/            운동 정보/상태(ExerciseService), 그날 운동·버튼 실행(WorkoutService), 판정(ProgressJudge, 순수 클래스)
   src/main/resources/application.yaml, ValidationMessages.properties
 app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처음 설정은 app/README.md
   app.json              앱 설정과 config plugin (android/는 빌드 때 생성, 커밋 안 함)
@@ -103,12 +104,18 @@ docs/
   - 저장하지 않은 변경이 있으면 날짜를 바꾸기 전에 확인창(저장/버리기/취소)을 띄운다. 탭 이동은 상태가 남아서 확인하지 않는다.
   - 테스트는 `npm test`(jest-expo). TS 6이라 `@jest/globals`에서 가져온다.
   - 휴대폰은 `npm run phone`으로 케이블 없이 연결한다(adb TCP 5555, Tailscale 경유, 재부팅하면 USB로 한 번 다시 켬). PowerShell에서는 `npx.cmd`를 불러야 인자가 넘어간다.
+- **운동기록 API 규칙(R5, 2026-12-22):** 자세한 내용은 `docs/재개발/R5-운동기록-API.md`.
+  - 새 운동 날은 가장 최근 운동 날보다 뒤이고, 이전 날을 "운동 마치기" 했을 때만 시작한다. 미래 날짜는 400.
+  - 세트는 빈 번호 없이 저장하고, 마지막 세트만 지운다. 마친 날은 저장한 세트의 횟수만 고친다.
+  - 판정은 그날 기록에 복사된 기준값으로 한다. 버튼은 가장 최근에 마친 날(그 뒤 운동 날 없음)에만 실행할 수 있다.
+  - 지금 상태에서 할 수 없는 요청은 409(`ConflictException`). 변경 요청은 모두 그날 화면 전체를 돌려준다.
+  - status/action 컬럼은 Entity에서 문자열로 둔다(enum 매핑이 validate와 안 맞을 수 있음).
 - 휴식 타이머는 기본 90초이고 앱에서 조절한다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. 다음은 R5(운동기록 API와 진행 규칙)다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. 다음은 R6(운동기록 화면)다.
 
 ## 작업 규칙
 
