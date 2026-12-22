@@ -24,11 +24,27 @@ npm run android        # JDK 17로 빌드해서 연결된 기기/에뮬레이터
 - 네이티브 설정(`app.json` 플러그인, 네이티브 라이브러리)을 바꾸면 `npm run android`로 다시 빌드한다. JS/TS만 바꾸면 Metro가 바로 반영한다.
 - 기본 서버 주소는 `.env`의 `EXPO_PUBLIC_API_URL`이다(커밋 안 함). 없으면 에뮬레이터용 `http://10.0.2.2:8080`을 쓴다. 앱 설정 화면에서 바꿀 수 있다.
 
+## 휴대폰을 케이블 없이 연결 (무선 adb, Tailscale)
+
+개발 PC와 휴대폰 모두 Tailscale이 켜져 있으면 어디서든(모바일 데이터 포함) 연결된다.
+
+```powershell
+npm run phone -- 100.x.x.x     # 휴대폰의 Tailscale IP (포트를 빼면 5555)
+```
+
+- 연결하고 Metro(8081)를 `adb reverse`로 이어 준다. 이후 앱을 켜면 Metro에서 JS를 받는다.
+- 주소를 매번 쓰기 싫으면 환경변수로 둔다: `setx ADB_PHONE 100.x.x.x` (새 터미널부터 적용) → `npm run phone`.
+- **휴대폰을 재부팅하면 무선 adb가 꺼진다.** USB를 한 번 꽂고 `npm run phone`을 실행하면 스크립트가 다시 켜고 연결한다. 그 다음 케이블을 빼도 된다.
+- 연결이 끊기면(PC 절전, 네트워크 변경) `npm run phone`을 다시 실행한다.
+- 무선 adb는 휴대폰의 5555 포트를 연다. 이 PC처럼 휴대폰에서 한 번 허용한 PC만 접속할 수 있다. 개발을 안 할 때 끄려면 `adb -s 100.x.x.x:5555 usb`(USB 모드로 돌아감)를 실행하거나 휴대폰을 재부팅한다.
+- 네이티브 빌드를 무선으로 설치할 때도 `npm run android -- --device <기기>`를 쓴다. 에뮬레이터와 같이 연결돼 있으면 `--device`로 고른다.
+
 ## 검사
 
 ```powershell
 npm run typecheck
 npm run lint
+npm test
 ```
 
 ## 구조

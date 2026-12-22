@@ -44,9 +44,12 @@ app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처�
   app.json              앱 설정과 config plugin (android/는 빌드 때 생성, 커밋 안 함)
   plugins/              with-cmake-version.js (긴 경로 문제로 CMake 3.31.6 지정)
   scripts/android.ps1   JDK 17로 빌드해서 기기에 설치 (npm run android)
+  scripts/phone.ps1     휴대폰 무선 adb 연결(Tailscale) + Metro reverse (npm run phone)
   src/app/              화면: (tabs)/index·body·workout, settings
-  src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts
-  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard
+  src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts, body.ts(체형기록 훅)
+  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard, DateBar, FieldRow, NumberField, TimeField, TriStateField
+  src/features/body/    체형기록 항목 정의(fields.ts), 폼 변환/검사(form.ts) + 테스트
+  src/lib/date.ts       날짜 키(YYYY-MM-DD, 기기 시간 기준)와 표시
   src/theme/            디자인 토큰 (색, 글자, 간격)
 docs/
   재개발/               재개발 계획, 단계별 문서, 진행-규칙.md, 참고/const.json(1차 고정 데이터)
@@ -94,12 +97,18 @@ docs/
   - 서버 주소는 설정 화면에서 바꾸고 기기에 저장한다. 기본값은 `EXPO_PUBLIC_API_URL`, 없으면 에뮬레이터용 `http://10.0.2.2:8080`.
   - 빌드는 항상 `npm run android`(scripts/android.ps1)로 한다. JDK 17은 이 스크립트 안에서만 쓴다. 개발 PC는 Windows 긴 경로 설정(`LongPathsEnabled=1`)과 SDK CMake 3.31.6이 필요하다(네이티브 빌드 경로가 260자를 넘음).
   - Android 17은 처음 실행 때 "근처 기기"(로컬 네트워크) 권한을 묻는다. 개발 PC 방화벽에 jdk-25 Java 8080 포트를 "개인" 네트워크(Tailscale)에서 허용하는 규칙을 추가했다.
+- **체중기록 화면 규칙(R4, 2026-12-22):**
+  - 아침/저녁 두 카드. 빈 칸은 연한 빨강으로 보인다. 날짜 바로 하루씩 이동하거나 달력에서 고른다(오늘 이후 불가).
+  - 앱도 저장 전에 서버와 같은 범위로 검사한다. 체중 30 이상 200 미만, 체지방량·골격근량은 200 미만이고 체중보다 작아야 한다(서버 `@BelowWeight`).
+  - 저장하지 않은 변경이 있으면 날짜를 바꾸기 전에 확인창(저장/버리기/취소)을 띄운다. 탭 이동은 상태가 남아서 확인하지 않는다.
+  - 테스트는 `npm test`(jest-expo). TS 6이라 `@jest/globals`에서 가져온다.
+  - 휴대폰은 `npm run phone`으로 케이블 없이 연결한다(adb TCP 5555, Tailscale 경유, 재부팅하면 USB로 한 번 다시 켬). PowerShell에서는 `npx.cmd`를 불러야 인자가 넘어간다.
 - 휴식 타이머는 기본 90초이고 앱에서 조절한다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. 다음은 R4(체중기록 화면)다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. 다음은 R5(운동기록 API와 진행 규칙)다.
 
 ## 작업 규칙
 
