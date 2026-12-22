@@ -96,6 +96,37 @@ class BodyRecordControllerTest {
     }
 
     @Test
+    void 체중은_30_이상_200_미만() throws Exception {
+        expectBadRequest("{\"weight\":29.99}", "weight: 30 이상이어야 합니다");
+        expectBadRequest("{\"weight\":200}", "weight: 200 미만이어야 합니다");
+    }
+
+    @Test
+    void 체지방량과_골격근량은_체중보다_작아야_한다() throws Exception {
+        expectBadRequest("{\"weight\":97,\"fat\":97}", "fat: 체중보다 작아야 합니다");
+        expectBadRequest("{\"weight\":97,\"muscle\":120}", "muscle: 체중보다 작아야 합니다");
+    }
+
+    @Test
+    void 체중이_없으면_체지방량은_200_미만만_본다() throws Exception {
+        given(service.save(eq(DAY), any())).willAnswer(inv -> inv.getArgument(1));
+
+        mvc.perform(put("/api/body-records/2026-12-21")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fat\":150}"))
+                .andExpect(status().isOk());
+        expectBadRequest("{\"fat\":300}", "fat: 200 미만이어야 합니다");
+    }
+
+    private void expectBadRequest(String body, String message) throws Exception {
+        mvc.perform(put("/api/body-records/2026-12-21")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
     void 시각_형식이_틀리면_400() throws Exception {
         mvc.perform(put("/api/body-records/2026-12-21")
                         .contentType(MediaType.APPLICATION_JSON)
