@@ -41,7 +41,8 @@
     "android": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android.ps1",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "phone": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/phone.ps1"
   },
   "private": true,
   "jest": {
