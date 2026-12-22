@@ -201,7 +201,7 @@
 | DELETE | `/api/workouts/{date}/exercises/{id}/sets/{setNo}` | 마지막 세트 삭제 (마치기 전만) | R5 |
 | POST | `/api/workouts/{date}/exercises/{id}/done` | 종목 완료 | R5 |
 | POST | `/api/workouts/{date}/exercises/{id}/skip` | 종목 건너뛰기 | R5 |
-| POST | `/api/workouts/{date}/finish` | 운동 마치기 | R5 |
+| POST | `/api/workouts/{date}/finish` | 운동 마치기 (`?close_open=true`면 남은 종목을 정리하고 마침) | R5 |
 | POST | `/api/workouts/{date}/actions` | 결과 버튼 실행 | R5 |
 
 ## 앱에만 두는 값 (DB 아님)

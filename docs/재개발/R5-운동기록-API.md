@@ -10,6 +10,7 @@
 - 진행 규칙 8절 1일의 "C 미달(min은 넘음)"은 C의 min과 max가 둘 다 15라서 세트를 다 하면 생길 수 없다. 테스트에서는 C를 1세트만 하고 종목 완료한 날로 옮겼다(결과는 문서와 같음: A, B만 `2단계 진입`).
 - `status`, `action` 컬럼은 Entity에서 문자열로 두고 enum으로 바꿔 쓴다. Hibernate의 enum 매핑이 MySQL `ENUM` 타입을 기대해서 `ddl-auto: validate`와 맞지 않을 수 있어서다. `CHAR(1)`, `TEXT`, `TINYINT` 컬럼은 `columnDefinition`으로 타입을 맞췄다.
 - "오늘"과 기록 시각은 `Clock` 빈(`common/ClockConfig`)으로 얻는다.
+- **완료 후 추가(사용자 결정):** 넘어가기 확인 방식(1절). 서버에는 `finish?close_open=true`와 `unfinished_date`를 추가했다.
 - 무게는 DB 값 그대로 나가서 JSON에 `8.5`, `7.0`처럼 보인다(숫자로는 같다).
 - `@NotNull` 문구("값이 필요합니다")를 `ValidationMessages.properties`에 추가했다.
 
@@ -24,6 +25,17 @@
 | 미래 날짜 | 서버 날짜보다 뒤의 날짜에는 기록할 수 없다(실수로 미래 날짜에 기록하면 위 규칙 때문에 이후 운동이 막히므로) |
 | 세트 삭제 | **마지막 세트만** 지울 수 있다. 횟수는 같은 번호로 다시 저장해서 고친다 |
 | 마친 뒤 수정 | **이미 저장한 세트의 횟수만** 고칠 수 있다. 세트 추가/삭제, 종목 완료/건너뛰기는 막는다. 아직 누르지 않은 버튼은 고친 기록으로 다시 계산한다 |
+
+**넘어가기 확인 (2026-12-22, 사용자 결정, R5 완료 후 추가):** 앱은 "'건너뛰기'를 눌러 주세요"처럼 버튼을 누르라고 하지 않고, 넘어갈지 확인창으로 묻는다. "예"면 앱이 대신 처리한다(화면은 R6).
+
+| 상황 | 앱이 묻는 말 | "예"를 누르면 |
+| --- | --- | --- |
+| 안 끝난 종목이 있는데 '운동 마치기' | "○○, ○○가 남았습니다. 넘어가고 운동을 마칠까요?" | `finish?close_open=true`: 세트가 있는 종목은 완료, 없는 종목은 건너뛰기로 정리하고 마친다 |
+| 세트 없이 '종목 완료' | "저장한 세트가 없습니다. 이 종목을 건너뛸까요?" | 건너뛰기 |
+| 세트가 있는데 '건너뛰기' | "저장한 세트가 N개 있습니다. 여기까지 하고 넘어갈까요?" | 종목 완료 |
+| 전날을 안 마친 채 새 날 시작 | "12월 10일 운동을 마치고 넘어갈까요?" | 전날을 `finish?close_open=true`로 마치고, **전날 결과 화면(승급/감량 버튼)을 먼저 보여준 뒤** 새 날을 시작한다. 승급 기회를 놓치지 않게 하려는 것이다 |
+
+- 서버의 409 문구는 그대로 둔다(앱이 확인창을 거치지 않은 요청에 대한 안내).
 
 그 밖에 이 문서에서 정한 것(컨펌 대상):
 - 세트 번호는 1부터 `set_count`까지이고, 빈 번호 없이 다음 번호만 새로 저장할 수 있다(2세트 없이 3세트 저장 불가).
@@ -59,7 +71,7 @@
 | DELETE | `/api/workouts/{date}/exercises/{id}/sets/{setNo}` | 마지막 세트 삭제 |
 | POST | `/api/workouts/{date}/exercises/{id}/done` | 종목 완료 |
 | POST | `/api/workouts/{date}/exercises/{id}/skip` | 건너뛰기 |
-| POST | `/api/workouts/{date}/finish` | 운동 마치기 |
+| POST | `/api/workouts/{date}/finish` | 운동 마치기. `?close_open=true`면 남은 종목을 정리하고 마친다(세트 있으면 완료, 없으면 건너뛰기) |
 | POST | `/api/workouts/{date}/actions` | 버튼 실행. 본문 `{"action": "WEIGHT_UP", "weight_type": "W"}` 또는 `{"action": "STAGE2_ENTER", "exercise_id": 1}` |
 
 `DELETE`는 데이터 명세 API 표에 새로 넣는다.
@@ -93,6 +105,7 @@
   "finished_at": null,
   "can_start": true,
   "start_blocked_reason": null,
+  "unfinished_date": null,
   "can_finish": false,
   "exercises": [
     {
@@ -118,6 +131,7 @@
 - `status`: `NOT_STARTED`(종목 기록 없음) / `IN_PROGRESS` / `DONE` / `SKIPPED`. 시작 안 한 종목의 무게/단계/목표는 **현재 상태**로 채운다(미리보기). 시작한 종목은 복사된 기준값이다.
 - `started`: 그날 `workout_day`가 있는지. `finished_at`: 마친 시각(안 마쳤으면 null).
 - `can_start`, `start_blocked_reason`: 시작 안 한 날에 새로 기록할 수 있는지와 막힌 이유(예: "12월 22일 운동을 아직 마치지 않았습니다. 12월 22일 화면에서 남은 종목을 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요"). 이미 시작한 날은 `true`.
+- `unfinished_date`: 새 날 시작이 "이전 날을 안 마침" 때문에 막혔으면 그 이전 날 날짜, 아니면 null. 앱은 이 날짜로 "마치고 넘어갈까요?"를 묻는다.
 - `can_finish`: 안 마친 날이고 모든 활성 종목이 `DONE`이나 `SKIPPED`이면 true.
 - `actions`: 2절 규칙. `detail` 예: `"8.5→9.5"`(무게), `"목표 12→13"`(횟수 증량), `"1→2단계"`.
 
