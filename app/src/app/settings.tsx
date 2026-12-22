@@ -6,11 +6,15 @@ import { DEFAULT_SERVER_URL, isValidUrl, normalizeUrl, useServerUrl } from '@/ap
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Stepper } from '@/components/Stepper';
 import { TextField } from '@/components/TextField';
+import { formatSeconds, REST_MAX, REST_MIN, REST_STEP } from '@/features/workout/logic';
+import { useRestTimer } from '@/features/workout/rest-timer';
 import { spacing } from '@/theme';
 
 export default function SettingsScreen() {
   const { url, setUrl } = useServerUrl();
+  const { defaultSeconds, setDefaultSeconds } = useRestTimer();
   const [draft, setDraft] = useState(url);
   const [saving, setSaving] = useState(false);
 
@@ -57,6 +61,21 @@ export default function SettingsScreen() {
         </View>
         <AppText variant="caption" color="textTertiary">
           기본값: {DEFAULT_SERVER_URL}
+        </AppText>
+      </Card>
+      <Card>
+        <AppText variant="label">기본 휴식 시간</AppText>
+        <Stepper
+          label="기본 휴식 시간"
+          value={defaultSeconds}
+          onChange={setDefaultSeconds}
+          min={REST_MIN}
+          max={REST_MAX}
+          step={REST_STEP}
+          format={formatSeconds}
+        />
+        <AppText variant="caption" color="textSecondary">
+          세트를 저장하면 이 시간만큼 휴식 타이머가 돈다. 바꾸면 바로 저장되고 다음 휴식부터 적용된다.
         </AppText>
       </Card>
     </ScrollView>

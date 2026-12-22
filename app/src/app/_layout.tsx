@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 
 import { ServerUrlProvider } from '@/api/server-url';
+import { RestTimerProvider } from '@/features/workout/rest-timer';
 import { fontFamily, palettes } from '@/theme';
 
 const queryClient = new QueryClient({
@@ -51,13 +52,15 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ServerUrlProvider>
-        <ThemeProvider value={theme}>
-          <StatusBar style="auto" />
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="settings" options={{ title: '설정' }} />
-          </Stack>
-        </ThemeProvider>
+        <RestTimerProvider>
+          <ThemeProvider value={theme}>
+            <StatusBar style="auto" />
+            <Stack>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="settings" options={{ title: '설정' }} />
+            </Stack>
+          </ThemeProvider>
+        </RestTimerProvider>
       </ServerUrlProvider>
     </QueryClientProvider>
   );
