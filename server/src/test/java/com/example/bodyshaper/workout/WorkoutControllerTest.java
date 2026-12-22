@@ -41,7 +41,7 @@ class WorkoutControllerTest {
     WorkoutService service;
 
     static WorkoutDayDto finishedDay() {
-        return new WorkoutDayDto(DAY, true, LocalDateTime.of(2026, 12, 23, 21, 30, 5), true, null, false,
+        return new WorkoutDayDto(DAY, true, LocalDateTime.of(2026, 12, 23, 21, 30, 5), true, null, null, false,
                 List.of(new WorkoutDayDto.Exercise(1, "인클라인 프레스", "W", false, ExerciseStatus.DONE,
                         new BigDecimal("8.50"), 1, 8, 12, 3,
                         List.of(new WorkoutDayDto.SetCount(1, 12), new WorkoutDayDto.SetCount(2, 12)))),
@@ -57,6 +57,7 @@ class WorkoutControllerTest {
                 .andExpect(jsonPath("$.reg_dt").value("2026-12-23"))
                 .andExpect(jsonPath("$.finished_at").value("2026-12-23T21:30:05"))
                 .andExpect(jsonPath("$.can_start").value(true))
+                .andExpect(jsonPath("$.unfinished_date").isEmpty())
                 .andExpect(jsonPath("$.exercises[0].exercise_id").value(1))
                 .andExpect(jsonPath("$.exercises[0].status").value("DONE"))
                 .andExpect(jsonPath("$.exercises[0].target_count").value(12))
@@ -102,13 +103,22 @@ class WorkoutControllerTest {
 
     @Test
     void 지금_상태에서_할_수_없는_요청은_409() throws Exception {
-        given(service.finish(DAY)).willThrow(new ConflictException("끝나지 않은 종목이 있습니다: 원암 덤벨 로우. 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요"));
+        given(service.finish(DAY, false)).willThrow(new ConflictException("끝나지 않은 종목이 있습니다: 원암 덤벨 로우. 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요"));
 
         mvc.perform(post("/api/workouts/2026-12-23/finish"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
                 .andExpect(jsonPath("$.message").value("끝나지 않은 종목이 있습니다: 원암 덤벨 로우. 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요"));
+    }
+
+    @Test
+    void 마치기에_close_open을_넘긴다() throws Exception {
+        given(service.finish(DAY, true)).willReturn(finishedDay());
+
+        mvc.perform(post("/api/workouts/2026-12-23/finish?close_open=true")).andExpect(status().isOk());
+
+        verify(service).finish(DAY, true);
     }
 
     @Test

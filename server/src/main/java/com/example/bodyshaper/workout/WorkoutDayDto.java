@@ -13,6 +13,8 @@ public record WorkoutDayDto(
         /** 시작 안 한 날에 새로 기록할 수 있는지 (이미 시작한 날은 true) */
         boolean canStart,
         String startBlockedReason,
+        /** 새 날 시작을 막고 있는 안 마친 이전 날 (앱이 "마치고 넘어갈까요?"를 물을 때 씀). 없으면 null */
+        LocalDate unfinishedDate,
         boolean canFinish,
         List<Exercise> exercises,
         List<Action> actions) {

@@ -142,21 +142,36 @@ public class WorkoutService {
         return buildDay(date);
     }
 
-    /** 운동 마치기: 모든 활성 종목이 완료나 건너뛰기일 때 */
+    /**
+     * 운동 마치기. 모든 활성 종목이 완료나 건너뛰기여야 한다.
+     * closeOpen이면 남은 종목을 먼저 정리한다: 세트가 있으면 완료, 없으면 건너뛰기 (앱의 "넘어가고 마칠까요?")
+     */
     @Transactional
-    public WorkoutDayDto finish(LocalDate date) {
+    public WorkoutDayDto finish(LocalDate date, boolean closeOpen) {
         WorkoutDay day = dayRepository.findById(date)
                 .orElseThrow(() -> new ConflictException("이 날 운동 기록이 없습니다"));
         if (day.isFinished()) {
             throw new ConflictException("이미 마친 운동입니다");
         }
+        List<ExerciseInfo> infos = infoRepository.findByActiveTrueOrderBySortOrder();
+        if (closeOpen) {
+            Map<Integer, ExerciseRecord> records = recordsById(date);
+            for (ExerciseInfo info : infos) {
+                if (statusOf(records.get(info.getId())).isClosed()) {
+                    continue;
+                }
+                boolean hasSets = !setRepository.findByRegDtAndExerciseIdOrderBySetNo(date, info.getId()).isEmpty();
+                recordFor(date, info).changeStatus(hasSets ? ExerciseStatus.DONE : ExerciseStatus.SKIPPED);
+            }
+        }
         Map<Integer, ExerciseRecord> records = recordsById(date);
-        String open = infoRepository.findByActiveTrueOrderBySortOrder().stream()
+        String open = infos.stream()
                 .filter(i -> !statusOf(records.get(i.getId())).isClosed())
                 .map(ExerciseInfo::getName)
                 .collect(Collectors.joining(", "));
         if (!open.isEmpty()) {
-            throw new ConflictException("끝나지 않은 종목이 있습니다: " + open + ". 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요");
+            throw new ConflictException("끝나지 않은 종목이 있습니다: " + open
+                    + ". 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요");
         }
         day.finish(now());
         return buildDay(date);
@@ -224,9 +239,11 @@ public class WorkoutService {
         boolean started = day.isPresent();
         boolean finished = started && day.get().isFinished();
         String blocked = started ? null : startBlockedReason(date);
+        LocalDate unfinished = started ? null : unfinishedBefore(date);
         boolean canFinish = started && !finished && exercises.stream().allMatch(e -> e.status().isClosed());
         return new WorkoutDayDto(date, started, day.map(WorkoutDay::getFinishedAt).orElse(null),
-                blocked == null, blocked, canFinish, exercises, actions(date, finished, infos, exercises));
+                blocked == null, blocked, unfinished, canFinish, exercises,
+                actions(date, finished, infos, exercises));
     }
 
     /** 그날 활성 종목. 기록이 있으면 복사된 기준값, 없으면 현재 상태로 채운 미리보기 */
@@ -334,6 +351,17 @@ public class WorkoutService {
             }
         }
         return null;
+    }
+
+    /** 이 날짜 시작을 막고 있는 "안 마친 이전 운동 날". 없으면 null */
+    LocalDate unfinishedBefore(LocalDate date) {
+        if (date.isAfter(today())) {
+            return null;
+        }
+        return dayRepository.findTopByOrderByRegDtDesc()
+                .filter(last -> !last.isFinished() && last.getRegDt().isBefore(date))
+                .map(WorkoutDay::getRegDt)
+                .orElse(null);
     }
 
     private void startDay(LocalDate date) {

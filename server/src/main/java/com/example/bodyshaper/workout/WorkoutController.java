@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -51,9 +52,11 @@ public class WorkoutController {
         return service.skip(date, id);
     }
 
+    /** close_open=true면 남은 종목을 정리하고 마친다 (세트 있으면 완료, 없으면 건너뛰기) */
     @PostMapping("/finish")
-    public WorkoutDayDto finish(@PathVariable LocalDate date) {
-        return service.finish(date);
+    public WorkoutDayDto finish(@PathVariable LocalDate date,
+            @RequestParam(name = "close_open", defaultValue = "false") boolean closeOpen) {
+        return service.finish(date, closeOpen);
     }
 
     /** 결과 화면 버튼 실행 */
