@@ -92,23 +92,23 @@ class WorkoutControllerTest {
 
     @Test
     void 서비스의_입력_오류는_400() throws Exception {
-        given(service.saveSet(DAY, 1, 3, 10)).willThrow(new BadRequestException("2세트를 먼저 저장하세요"));
+        given(service.saveSet(DAY, 1, 3, 10)).willThrow(new BadRequestException("2세트를 먼저 저장해 주세요"));
 
         mvc.perform(put("/api/workouts/2026-12-23/exercises/1/sets/3")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"count\":10}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("2세트를 먼저 저장하세요"));
+                .andExpect(jsonPath("$.message").value("2세트를 먼저 저장해 주세요"));
     }
 
     @Test
     void 지금_상태에서_할_수_없는_요청은_409() throws Exception {
-        given(service.finish(DAY)).willThrow(new ConflictException("끝나지 않은 종목이 있습니다: 원암 덤벨 로우"));
+        given(service.finish(DAY)).willThrow(new ConflictException("끝나지 않은 종목이 있습니다: 원암 덤벨 로우. 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요"));
 
         mvc.perform(post("/api/workouts/2026-12-23/finish"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
-                .andExpect(jsonPath("$.message").value("끝나지 않은 종목이 있습니다: 원암 덤벨 로우"));
+                .andExpect(jsonPath("$.message").value("끝나지 않은 종목이 있습니다: 원암 덤벨 로우. 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요"));
     }
 
     @Test

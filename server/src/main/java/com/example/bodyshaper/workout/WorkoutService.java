@@ -27,7 +27,7 @@ import com.example.bodyshaper.common.NotFoundException;
 @Service
 public class WorkoutService {
 
-    static final String FINISHED = "마친 운동입니다. 저장한 세트의 횟수만 고칠 수 있습니다";
+    static final String FINISHED = "이미 '운동 마치기'를 한 날입니다. 저장한 세트의 횟수만 고칠 수 있습니다";
 
     private final ExerciseInfoRepository infoRepository;
     private final ExerciseStateRepository stateRepository;
@@ -84,7 +84,7 @@ public class WorkoutService {
         }
         int next = sets.size() + 1;
         if (setNo != next) {
-            throw new BadRequestException(next + "세트를 먼저 저장하세요");
+            throw new BadRequestException(next + "세트를 먼저 저장해 주세요");
         }
         setRepository.save(new ExerciseSet(date, exerciseId, setNo, count, now()));
         // 새 세트를 저장하면 상태를 다시 정한다 (건너뛰었거나 종목 완료로 끝낸 종목도 다시 열림)
@@ -117,7 +117,7 @@ public class WorkoutService {
         activeExercise(exerciseId);
         checkNotFinished(date);
         if (setRepository.findByRegDtAndExerciseIdOrderBySetNo(date, exerciseId).isEmpty()) {
-            throw new ConflictException("저장한 세트가 없습니다. 건너뛰기를 쓰세요");
+            throw new ConflictException("저장한 세트가 없습니다. 하지 않은 종목은 '건너뛰기'를 눌러 주세요");
         }
         record(date, exerciseId).changeStatus(ExerciseStatus.DONE);
         return buildDay(date);
@@ -136,7 +136,7 @@ public class WorkoutService {
             startDay(date);
         }
         if (!setRepository.findByRegDtAndExerciseIdOrderBySetNo(date, exerciseId).isEmpty()) {
-            throw new ConflictException("저장한 세트가 있어 건너뛸 수 없습니다. 종목 완료를 쓰세요");
+            throw new ConflictException("저장한 세트가 있어 건너뛸 수 없습니다. 여기서 끝내려면 '종목 완료'를 눌러 주세요");
         }
         recordFor(date, info).changeStatus(ExerciseStatus.SKIPPED);
         return buildDay(date);
@@ -156,7 +156,7 @@ public class WorkoutService {
                 .map(ExerciseInfo::getName)
                 .collect(Collectors.joining(", "));
         if (!open.isEmpty()) {
-            throw new ConflictException("끝나지 않은 종목이 있습니다: " + open);
+            throw new ConflictException("끝나지 않은 종목이 있습니다: " + open + ". 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요");
         }
         day.finish(now());
         return buildDay(date);
@@ -176,7 +176,7 @@ public class WorkoutService {
         }
         boolean finished = dayRepository.findById(date).map(WorkoutDay::isFinished).orElse(false);
         if (!actionsOpen(date, finished)) {
-            throw new ConflictException("버튼은 가장 최근에 마친 운동 날에만 쓸 수 있습니다");
+            throw new ConflictException("결과 버튼은 가장 최근에 '운동 마치기'를 한 날에만 누를 수 있습니다");
         }
         List<ExerciseInfo> infos = infoRepository.findByActiveTrueOrderBySortOrder();
         ProgressJudge.Suggestion suggestion = ProgressJudge.judge(judgeItems(infos, exercises(date, infos)), ladders())
@@ -325,10 +325,12 @@ public class WorkoutService {
         if (latest.isPresent()) {
             WorkoutDay last = latest.get();
             if (last.getRegDt().isAfter(date)) {
-                return label(last.getRegDt()) + "에 운동 기록이 있어 이전 날짜에는 새로 기록할 수 없습니다";
+                return label(last.getRegDt()) + "에 운동 기록이 있어 그보다 이전 날짜에는 새로 기록할 수 없습니다";
             }
             if (!last.isFinished()) {
-                return label(last.getRegDt()) + " 운동을 마치지 않았습니다. 먼저 운동 마치기를 하세요";
+                String day = label(last.getRegDt());
+                return day + " 운동을 아직 마치지 않았습니다. " + day
+                        + " 화면에서 남은 종목을 완료하거나 건너뛴 뒤 '운동 마치기'를 눌러 주세요";
             }
         }
         return null;
@@ -355,7 +357,7 @@ public class WorkoutService {
 
     private ExerciseRecord record(LocalDate date, int exerciseId) {
         return recordRepository.findById(new ExerciseRecordId(date, exerciseId))
-                .orElseThrow(() -> new ConflictException("저장한 세트가 없습니다. 건너뛰기를 쓰세요"));
+                .orElseThrow(() -> new ConflictException("저장한 세트가 없습니다. 하지 않은 종목은 '건너뛰기'를 눌러 주세요"));
     }
 
     private Map<Integer, ExerciseRecord> recordsById(LocalDate date) {
