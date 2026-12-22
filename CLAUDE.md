@@ -40,7 +40,14 @@ server/                 Spring Boot
     body/               체형기록 Entity, Repository, Service, Controller, Dto
     goal/               목표치 (읽기 전용, 서비스 없음)
   src/main/resources/application.yaml, ValidationMessages.properties
-app/                    Expo 앱 (R3에서 생성)
+app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처음 설정은 app/README.md
+  app.json              앱 설정과 config plugin (android/는 빌드 때 생성, 커밋 안 함)
+  plugins/              with-cmake-version.js (긴 경로 문제로 CMake 3.31.6 지정)
+  scripts/android.ps1   JDK 17로 빌드해서 기기에 설치 (npm run android)
+  src/app/              화면: (tabs)/index·body·workout, settings
+  src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts
+  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard
+  src/theme/            디자인 토큰 (색, 글자, 간격)
 docs/
   재개발/               재개발 계획, 단계별 문서, 진행-규칙.md, 참고/const.json(1차 고정 데이터)
   data-spec.md          데이터 명세 (R1 확정)
@@ -81,12 +88,18 @@ docs/
   - 그날 체형기록이 없으면 GET은 404다. 앱은 404를 "기록 없음(빈 폼)"으로, 그 외 실패는 "불러오기 실패(저장 막음)"로 구분한다.
   - 체형기록 PUT은 하루치를 통째로 덮어쓴다. 범위 검증은 입력 실수를 막는 정도다(Bean Validation).
   - 테스트는 DB 없이 돈다(`@WebMvcTest` + `@MockitoBean`). DB까지 포함한 확인은 curl로 한다.
+- **앱 규칙(R3, 2026-12-22):**
+  - 색, 글자, 간격은 `src/theme` 토큰만 쓴다. 라이트/다크는 기기 설정을 따른다. 글꼴은 Pretendard(expo-font 플러그인으로 내장, `fontWeight`로 굵기 선택), 숫자는 `tabular`. 터치 영역은 최소 48dp.
+  - 서버 데이터는 TanStack Query로 불러온다. 요청은 `api/client.ts`의 `request`를 쓴다. 서버에 닿지 못함은 `NetworkError`, 4xx/5xx는 `ApiError`(서버 에러 형식)다.
+  - 서버 주소는 설정 화면에서 바꾸고 기기에 저장한다. 기본값은 `EXPO_PUBLIC_API_URL`, 없으면 에뮬레이터용 `http://10.0.2.2:8080`.
+  - 빌드는 항상 `npm run android`(scripts/android.ps1)로 한다. JDK 17은 이 스크립트 안에서만 쓴다. 개발 PC는 Windows 긴 경로 설정(`LongPathsEnabled=1`)과 SDK CMake 3.31.6이 필요하다(네이티브 빌드 경로가 260자를 넘음).
+  - Android 17은 처음 실행 때 "근처 기기"(로컬 네트워크) 권한을 묻는다. 개발 PC 방화벽에 jdk-25 Java 8080 포트를 "개인" 네트워크(Tailscale)에서 허용하는 규칙을 추가했다.
 - 휴식 타이머는 기본 90초이고 앱에서 조절한다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22): 개발 PC DB에 새 스키마와 시드를 적용했고 curl 확인을 통과했다. 다음은 R3(앱 뼈대)다. R3 전에 사용자가 Android Studio를 설치하고 휴대폰 USB 디버깅을 켜야 한다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. 다음은 R4(체중기록 화면)다.
 
 ## 작업 규칙
 
