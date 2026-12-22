@@ -1,0 +1,58 @@
+package com.example.bodyshaper.workout;
+
+import java.time.LocalDate;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+
+/** 그날 운동. 모든 요청이 그날 화면 전체를 돌려준다 */
+@RestController
+@RequestMapping("/api/workouts/{date}")
+public class WorkoutController {
+
+    private final WorkoutService service;
+
+    public WorkoutController(WorkoutService service) {
+        this.service = service;
+    }
+
+    /** 기록이 없는 날도 200 (시작 안 한 화면) */
+    @GetMapping
+    public WorkoutDayDto get(@PathVariable LocalDate date) {
+        return service.day(date);
+    }
+
+    @PutMapping("/exercises/{id}/sets/{setNo}")
+    public WorkoutDayDto saveSet(@PathVariable LocalDate date, @PathVariable int id, @PathVariable int setNo,
+            @Valid @RequestBody SetRequest body) {
+        return service.saveSet(date, id, setNo, body.count());
+    }
+
+    @DeleteMapping("/exercises/{id}/sets/{setNo}")
+    public WorkoutDayDto deleteSet(@PathVariable LocalDate date, @PathVariable int id, @PathVariable int setNo) {
+        return service.deleteSet(date, id, setNo);
+    }
+
+    @PostMapping("/exercises/{id}/done")
+    public WorkoutDayDto done(@PathVariable LocalDate date, @PathVariable int id) {
+        return service.done(date, id);
+    }
+
+    @PostMapping("/exercises/{id}/skip")
+    public WorkoutDayDto skip(@PathVariable LocalDate date, @PathVariable int id) {
+        return service.skip(date, id);
+    }
+
+    @PostMapping("/finish")
+    public WorkoutDayDto finish(@PathVariable LocalDate date) {
+        return service.finish(date);
+    }
+}
