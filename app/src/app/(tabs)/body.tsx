@@ -97,7 +97,11 @@ function BodyForm({ date, record, onDateChange }: FormProps) {
 
   function setField<K extends FieldKey>(key: K, value: FormValues[K]) {
     setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+    // 체중을 고치면 체중과 비교한 체지방량·골격근량 에러도 다시 봐야 하므로 같이 지운다
+    const cleared: FieldKey[] = key === 'weight' ? ['weight', 'fat', 'muscle'] : [key];
+    setErrors((e) =>
+      cleared.some((k) => e[k]) ? { ...e, ...Object.fromEntries(cleared.map((k) => [k, undefined])) } : e,
+    );
     setJustSaved(false);
   }
 

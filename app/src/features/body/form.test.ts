@@ -74,8 +74,14 @@ describe('checkNumber', () => {
   });
 
   it('범위', () => {
-    expect(checkNumber('weight', '300')).toBeNull();
-    expect(checkNumber('weight', '864')).toBe('300 이하여야 합니다');
+    expect(checkNumber('weight', '30')).toBeNull();
+    expect(checkNumber('weight', '29.99')).toBe('30 이상이어야 합니다');
+    expect(checkNumber('weight', '199.99')).toBeNull();
+    expect(checkNumber('weight', '200')).toBe('200 미만이어야 합니다');
+    expect(checkNumber('weight', '864')).toBe('200 미만이어야 합니다');
+    expect(checkNumber('fat', '0')).toBeNull();
+    expect(checkNumber('fat', '300')).toBe('200 미만이어야 합니다');
+    expect(checkNumber('belly', '300')).toBeNull();
     expect(checkNumber('vfl', '101')).toBe('100 이하여야 합니다');
     expect(checkNumber('protein', '1000')).toBeNull();
   });
@@ -98,7 +104,22 @@ describe('checkNumber', () => {
 describe('validate', () => {
   it('틀린 칸만 에러', () => {
     const errors = validate({ ...emptyForm(), weight: '864', fat: '20.9' });
-    expect(errors).toEqual({ weight: '300 이하여야 합니다' });
+    expect(errors).toEqual({ weight: '200 미만이어야 합니다' });
+  });
+
+  it('체지방량·골격근량은 체중보다 작아야 한다', () => {
+    expect(validate({ ...emptyForm(), weight: '97', fat: '20.9', muscle: '37.8' })).toEqual({});
+    expect(validate({ ...emptyForm(), weight: '97', fat: '97', muscle: '120' })).toEqual({
+      fat: '체중보다 작아야 합니다',
+      muscle: '체중보다 작아야 합니다',
+    });
+    // 체지방량 자체 범위가 틀리면 그 문구를 보여준다
+    expect(validate({ ...emptyForm(), weight: '97', fat: '300' })).toEqual({ fat: '200 미만이어야 합니다' });
+  });
+
+  it('체중이 비었거나 틀렸으면 체중과 비교하지 않는다', () => {
+    expect(validate({ ...emptyForm(), fat: '150' })).toEqual({});
+    expect(validate({ ...emptyForm(), weight: '20', fat: '25' })).toEqual({ weight: '30 이상이어야 합니다' });
   });
 });
 
@@ -127,9 +148,13 @@ describe('countEmpty', () => {
 
 describe('serverFieldError', () => {
   it('서버 검증 메시지를 칸 에러로', () => {
-    expect(serverFieldError('weight: 300 이하여야 합니다')).toEqual({
+    expect(serverFieldError('weight: 200 미만이어야 합니다')).toEqual({
       field: 'weight',
-      message: '300 이하여야 합니다',
+      message: '200 미만이어야 합니다',
+    });
+    expect(serverFieldError('fat: 체중보다 작아야 합니다')).toEqual({
+      field: 'fat',
+      message: '체중보다 작아야 합니다',
     });
   });
 

@@ -51,15 +51,32 @@ export function checkNumber(key: NumberKey, raw: string): string | null {
   if (fraction.length > spec.decimals) {
     return spec.decimals === 0 ? '정수로 입력하세요' : `소수 ${spec.decimals === 1 ? '첫째' : '둘째'} 자리까지 입력하세요`;
   }
-  if (Number(text) > spec.max) return `${spec.max} 이하여야 합니다`;
+  const value = Number(text);
+  const min = spec.min ?? 0;
+  if (value < min) return `${min} 이상이어야 합니다`;
+  if (spec.maxExclusive ? value >= spec.max : value > spec.max) {
+    return `${spec.max} ${spec.maxExclusive ? '미만이어야' : '이하여야'} 합니다`;
+  }
   return null;
 }
+
+/** 체중과 비교하는 칸. 체중이 비었거나 틀렸으면 비교하지 않는다(서버 @BelowWeight와 같음). */
+const BELOW_WEIGHT: NumberKey[] = ['fat', 'muscle'];
 
 export function validate(form: FormValues): FormErrors {
   const errors: FormErrors = {};
   for (const key of NUMBER_KEYS) {
     const msg = checkNumber(key, form[key]);
     if (msg) errors[key] = msg;
+  }
+  const weight = form.weight.trim();
+  if (weight !== '' && !errors.weight) {
+    for (const key of BELOW_WEIGHT) {
+      const text = form[key].trim();
+      if (text !== '' && !errors[key] && Number(text) >= Number(weight)) {
+        errors[key] = '체중보다 작아야 합니다';
+      }
+    }
   }
   return errors;
 }
@@ -108,7 +125,7 @@ export function countEmpty(form: FormValues): number {
 }
 
 /**
- * 서버 400 메시지("weight: 300 이하여야 합니다")를 칸 에러로 바꾼다.
+ * 서버 400 메시지("weight: 200 미만이어야 합니다")를 칸 에러로 바꾼다.
  * 칸을 알 수 없으면 null.
  */
 export function serverFieldError(message: string): { field: FieldKey; message: string } | null {

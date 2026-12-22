@@ -12,13 +12,18 @@ export type NumberSpec = {
   unit?: string;
   /** 허용 소수 자리 (0이면 정수) */
   decimals: number;
+  /** 최솟값 (포함). 없으면 0 */
+  min?: number;
   max: number;
+  /** true면 max 미만, 아니면 max 이하 */
+  maxExclusive?: boolean;
 };
 
 export const numberSpecs: Record<NumberKey, NumberSpec> = {
-  weight: { unit: 'kg', decimals: 2, max: 300 },
-  fat: { unit: 'kg', decimals: 2, max: 300 },
-  muscle: { unit: 'kg', decimals: 2, max: 300 },
+  weight: { unit: 'kg', decimals: 2, min: 30, max: 200, maxExclusive: true },
+  // 체지방량·골격근량은 체중보다도 작아야 한다 (form.ts validate)
+  fat: { unit: 'kg', decimals: 2, max: 200, maxExclusive: true },
+  muscle: { unit: 'kg', decimals: 2, max: 200, maxExclusive: true },
   vfl: { decimals: 1, max: 100 },
   belly: { unit: 'cm', decimals: 1, max: 300 },
   chest: { unit: 'cm', decimals: 1, max: 300 },
