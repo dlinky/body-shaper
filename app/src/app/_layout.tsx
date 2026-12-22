@@ -1,8 +1,25 @@
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
+import { useEffect } from 'react';
+import { AppState, useColorScheme } from 'react-native';
 
+import { ServerUrlProvider } from '@/api/server-url';
 import { fontFamily, palettes } from '@/theme';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1 } },
+});
+
+/** 앱이 다시 화면에 나오면 오래된 데이터를 새로 불러온다 */
+function useRefetchOnAppActive() {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+}
 
 /** 기기 설정에 맞춰 내비게이션(헤더, 배경) 색과 글꼴을 토큰으로 맞춘다 */
 function useNavigationTheme() {
@@ -30,12 +47,18 @@ function useNavigationTheme() {
 
 export default function RootLayout() {
   const theme = useNavigationTheme();
+  useRefetchOnAppActive();
   return (
-    <ThemeProvider value={theme}>
-      <StatusBar style="auto" />
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      </Stack>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ServerUrlProvider>
+        <ThemeProvider value={theme}>
+          <StatusBar style="auto" />
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="settings" options={{ title: '설정' }} />
+          </Stack>
+        </ThemeProvider>
+      </ServerUrlProvider>
+    </QueryClientProvider>
   );
 }
