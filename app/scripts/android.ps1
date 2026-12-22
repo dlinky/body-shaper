@@ -17,5 +17,6 @@ $longPaths = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSyste
 if ($longPaths -ne 1) { throw 'Windows 긴 경로 설정이 꺼져 있다 (LongPathsEnabled). app/README.md 참고' }
 
 Set-Location (Join-Path $PSScriptRoot '..')
-npx expo run:android @args
+# npx는 npx.ps1로 실행되면 @args가 전달되지 않는다(--device 등이 사라짐). npx.cmd를 직접 부른다
+& npx.cmd expo run:android @args
 exit $LASTEXITCODE
