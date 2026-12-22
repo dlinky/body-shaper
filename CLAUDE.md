@@ -33,7 +33,13 @@
 ```
 server/                 Spring Boot
   .env                  DB_PASSWORD (커밋 안 됨, server/에서 실행해야 찾음)
-  src/main/resources/application.yaml
+  db/schema.sql         테이블 10개 생성 (root로 실행, 기존 테이블 삭제함)
+  db/seed.sql           시드 데이터 (schema.sql 다음에 root로 실행)
+  src/main/java/com/example/bodyshaper/
+    common/             에러 응답(ApiExceptionHandler, ApiError, NotFoundException), /api/health
+    body/               체형기록 Entity, Repository, Service, Controller, Dto
+    goal/               목표치 (읽기 전용, 서비스 없음)
+  src/main/resources/application.yaml, ValidationMessages.properties
 app/                    Expo 앱 (R3에서 생성)
 docs/
   재개발/               재개발 계획, 단계별 문서, 진행-규칙.md, 참고/const.json(1차 고정 데이터)
@@ -49,7 +55,7 @@ docs/
 - **외부 접속은 Tailscale로만 한다.** 앱에 로그인이 없다. 포트포워딩, Tailscale Funnel, Cloudflare 프록시/Tunnel은 쓰지 않는다. 도메인은 Cloudflare DNS only A 레코드로 미니PC의 Tailscale IP를 가리킨다. 문서에는 실제 도메인 대신 `body.<도메인>`으로 쓴다. MySQL 3306은 외부에 열지 않고, 앱은 관리자 권한으로 실행하지 않는다.
 - **DB 계정은 최소 권한이다.** `bodyshaper`는 `localhost`에서만 접속하고 `body_shaper` 스키마의 데이터 읽기/쓰기만 한다. 테이블 생성과 변경은 root가 스키마 SQL로 한다. JPA `ddl-auto`는 `validate`다.
 - **비밀번호는 `.env`(`DB_PASSWORD=...`, gitignore 대상)에 두고** yaml에서 `spring.config.import: optional:file:.env[.properties]`로 불러온다. 현재 폴더 기준이라 `server/`에서 실행한다.
-- **Java 25.** 개발 PC는 PATH에 Adoptium 17이 먼저 잡혀 있다. Gradle은 `JAVA_HOME`(jdk-25)을 쓰지만 `java -jar`는 `C:/dev/tools/jdk-25.0.5+8/bin/java`처럼 경로를 직접 지정한다. 빌드는 `gradlew bootJar`(contextLoads 테스트가 DB를 요구해서 `build` 대신 씀).
+- **Java 25.** 개발 PC는 PATH에 Adoptium 17이 먼저 잡혀 있다. Gradle은 `JAVA_HOME`(jdk-25)을 쓰지만 `java -jar`는 `C:/dev/tools/jdk-25.0.5+8/bin/java`처럼 경로를 직접 지정한다. R2부터 테스트가 DB 없이 돌아서 `gradlew build`를 쓸 수 있다(미니PC에서는 `bootJar`도 됨).
 - **네이밍:** 코드 안의 이름(JS/TS 변수, Java 필드)은 camelCase, 코드 밖 데이터의 키(JSON, DB 컬럼)는 snake_case. Jackson `SNAKE_CASE`와 JPA 기본 네이밍 전략으로 자동 변환한다. Java 필드에 `_`를 쓰지 않는다(Spring Data 메서드 이름에서 경로 구분자로 해석됨).
 - **DTO와 Entity를 분리한다.** 계층은 Controller → Service → Repository다. 웹 어노테이션은 컨트롤러에만 둔다.
 - **트랜잭션 안에서 예외를 삼키지 않는다.** catch로 삼키면 반쪽 저장이 commit된다. 실패는 500으로 나가고, 클라이언트는 `response.ok`로 확인한다.
@@ -69,12 +75,18 @@ docs/
   - 무게는 덤벨 하나 기준이고 단계표 `2, 2.5, 4, 5, 6, 7, 8.5, 9.5, 11, 13.5`에서 한 칸씩 움직인다. 시작은 W 8.5, L 2.5.
   - 세트는 한 행에 하나씩 저장한다. 종목 기록에 그날 기준값(무게, 단계, 최소/목표 횟수)을 복사해 둔다.
   - 측정값은 `DECIMAL`(Java `BigDecimal`)을 쓴다. boolean도 null을 허용한다.
+- **API 규칙(R2, 2026-12-22):**
+  - 패키지는 기능별로 나눈다(`common`, `body`, `goal`, 이후 운동).
+  - 에러는 `@RestControllerAdvice`(`ApiExceptionHandler`) 한 곳에서 `{status, error, message}` 형식으로 만든다. 400(형식/검증), 404(없음), 500(그 외, 로그에 스택트레이스).
+  - 그날 체형기록이 없으면 GET은 404다. 앱은 404를 "기록 없음(빈 폼)"으로, 그 외 실패는 "불러오기 실패(저장 막음)"로 구분한다.
+  - 체형기록 PUT은 하루치를 통째로 덮어쓴다. 범위 검증은 입력 실수를 막는 정도다(Bean Validation).
+  - 테스트는 DB 없이 돈다(`@WebMvcTest` + `@MockitoBean`). DB까지 포함한 확인은 curl로 한다.
 - 휴식 타이머는 기본 90초이고 앱에서 조절한다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). 다음은 R2(백엔드: 스키마, 체형기록 API)다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22): 개발 PC DB에 새 스키마와 시드를 적용했고 curl 확인을 통과했다. 다음은 R3(앱 뼈대)다. R3 전에 사용자가 Android Studio를 설치하고 휴대폰 USB 디버깅을 켜야 한다.
 
 ## 작업 규칙
 

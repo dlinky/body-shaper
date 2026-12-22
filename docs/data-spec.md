@@ -182,11 +182,14 @@
 
 자세한 요청/응답 형식은 각 단계 문서(R2, R5, R8)에서 정하고 이 표에 반영한다.
 
+에러 응답은 모두 `{ "status": 400, "error": "Bad Request", "message": "weight: 300 이하여야 합니다" }` 형식이다.
+
 | 메서드 | 경로 | 내용 | 단계 |
 | --- | --- | --- | --- |
-| GET | `/api/body-records/{date}` | 그날 체형기록 | R2 |
-| PUT | `/api/body-records/{date}` | 그날 체형기록 저장 (덮어쓰기) | R2 |
-| GET | `/api/goals` | 목표치 | R2 |
+| GET | `/api/health` | 서버 연결 확인 `{"status":"ok"}` | R2 |
+| GET | `/api/body-records/{date}` | 그날 체형기록. 없으면 404 | R2 |
+| PUT | `/api/body-records/{date}` | 그날 체형기록 저장 (덮어쓰기). 본문은 body_record 필드(reg_dt 제외), 응답은 저장된 기록 | R2 |
+| GET | `/api/goals` | 목표치 (init, min, goal, challenge 순서) | R2 |
 | GET | `/api/body-records?from=&to=` | 기간 조회 (차트) | R8 |
 | GET | `/api/exercises` | 운동 정보 + 종목 상태 + 그룹별 현재 무게 | R5 |
 | GET | `/api/workouts/{date}` | 그날 종목 기록, 세트, 마침 여부, 결과 버튼 목록 | R5 |
