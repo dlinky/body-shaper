@@ -55,4 +55,10 @@ public class WorkoutController {
     public WorkoutDayDto finish(@PathVariable LocalDate date) {
         return service.finish(date);
     }
+
+    /** 결과 화면 버튼 실행 */
+    @PostMapping("/actions")
+    public WorkoutDayDto action(@PathVariable LocalDate date, @Valid @RequestBody ActionRequest body) {
+        return service.runAction(date, body.action(), body.weightType(), body.exerciseId());
+    }
 }

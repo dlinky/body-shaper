@@ -162,11 +162,75 @@ public class WorkoutService {
         return buildDay(date);
     }
 
+    /**
+     * 결과 화면 버튼 실행. 지금 나오는 버튼만 실행할 수 있고, 같은 날 같은 대상의 같은 버튼은 한 번만 된다.
+     * 상태 변경과 progress_log 기록을 한 트랜잭션으로 한다. 바뀐 상태는 다음 운동부터 적용된다.
+     */
+    @Transactional
+    public WorkoutDayDto runAction(LocalDate date, ProgressAction action, String weightType, Integer exerciseId) {
+        if (action.isGroupAction() && weightType == null) {
+            throw new BadRequestException("weight_type: 값이 필요합니다");
+        }
+        if (!action.isGroupAction() && exerciseId == null) {
+            throw new BadRequestException("exercise_id: 값이 필요합니다");
+        }
+        boolean finished = dayRepository.findById(date).map(WorkoutDay::isFinished).orElse(false);
+        if (!actionsOpen(date, finished)) {
+            throw new ConflictException("버튼은 가장 최근에 마친 운동 날에만 쓸 수 있습니다");
+        }
+        List<ExerciseInfo> infos = infoRepository.findByActiveTrueOrderBySortOrder();
+        ProgressJudge.Suggestion suggestion = ProgressJudge.judge(judgeItems(infos, exercises(date, infos)), ladders())
+                .stream()
+                .filter(s -> s.sameTarget(action, weightType, exerciseId))
+                .findFirst()
+                .orElseThrow(() -> new ConflictException("지금 실행할 수 있는 버튼이 아닙니다"));
+        boolean pressed = logRepository.findByRegDtOrderById(date).stream()
+                .anyMatch(l -> suggestion.sameTarget(l.getAction(), l.getWeightType(), l.getExerciseId()));
+        if (pressed) {
+            throw new ConflictException("이미 실행한 버튼입니다");
+        }
+        if (!suggestion.available()) {
+            throw new ConflictException(suggestion.reason());
+        }
+
+        switch (action) {
+            case STAGE2_ENTER -> state(exerciseId).enterStage2();
+            case EXTRA_COUNT -> state(exerciseId).addExtraCount();
+            case WEIGHT_UP, WEIGHT_DOWN -> {
+                weightRepository.findById(weightType)
+                        .orElseThrow(() -> new IllegalStateException("weight_state가 없습니다: " + weightType))
+                        .changeWeight(suggestion.newWeight());
+                // 무게가 바뀌면 그룹 전 종목이 1단계, 추가 횟수 0부터 다시
+                infoRepository.findByWeightType(weightType).forEach(i -> state(i.getId()).reset());
+            }
+        }
+        logRepository.save(new ProgressLog(date, action, action.isGroupAction() ? weightType : null,
+                action.isGroupAction() ? null : exerciseId, suggestion.detail(), now()));
+        return buildDay(date);
+    }
+
+    private ExerciseState state(int exerciseId) {
+        return stateRepository.findById(exerciseId)
+                .orElseThrow(() -> new IllegalStateException("exercise_state가 없습니다: " + exerciseId));
+    }
+
     // ---- 그날 화면 ----
 
     WorkoutDayDto buildDay(LocalDate date) {
         List<ExerciseInfo> infos = infoRepository.findByActiveTrueOrderBySortOrder();
         Optional<WorkoutDay> day = dayRepository.findById(date);
+        List<WorkoutDayDto.Exercise> exercises = exercises(date, infos);
+
+        boolean started = day.isPresent();
+        boolean finished = started && day.get().isFinished();
+        String blocked = started ? null : startBlockedReason(date);
+        boolean canFinish = started && !finished && exercises.stream().allMatch(e -> e.status().isClosed());
+        return new WorkoutDayDto(date, started, day.map(WorkoutDay::getFinishedAt).orElse(null),
+                blocked == null, blocked, canFinish, exercises, actions(date, finished, infos, exercises));
+    }
+
+    /** 그날 활성 종목. 기록이 있으면 복사된 기준값, 없으면 현재 상태로 채운 미리보기 */
+    List<WorkoutDayDto.Exercise> exercises(LocalDate date, List<ExerciseInfo> infos) {
         Map<Integer, ExerciseRecord> records = recordsById(date);
         Map<Integer, List<WorkoutDayDto.SetCount>> sets = setRepository.findByRegDtOrderByExerciseIdAscSetNoAsc(date)
                 .stream()
@@ -194,13 +258,7 @@ public class WorkoutService {
                         info.getSetCount(), s));
             }
         }
-
-        boolean started = day.isPresent();
-        boolean finished = started && day.get().isFinished();
-        String blocked = started ? null : startBlockedReason(date);
-        boolean canFinish = started && !finished && exercises.stream().allMatch(e -> e.status().isClosed());
-        return new WorkoutDayDto(date, started, day.map(WorkoutDay::getFinishedAt).orElse(null),
-                blocked == null, blocked, canFinish, exercises, actions(date, finished, infos, exercises));
+        return exercises;
     }
 
     /** 결과 화면 버튼: 실행할 수 있는 버튼(가장 최근에 마친 날만) + 이미 누른 버튼 */

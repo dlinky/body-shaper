@@ -129,6 +129,33 @@ class WorkoutControllerTest {
     }
 
     @Test
+    void 버튼_실행_본문을_snake_case로_받는다() throws Exception {
+        given(service.runAction(DAY, ProgressAction.WEIGHT_UP, "W", null)).willReturn(finishedDay());
+        given(service.runAction(DAY, ProgressAction.STAGE2_ENTER, null, 1)).willReturn(finishedDay());
+
+        mvc.perform(post("/api/workouts/2026-12-23/actions")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"WEIGHT_UP\",\"weight_type\":\"W\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/workouts/2026-12-23/actions")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"STAGE2_ENTER\",\"exercise_id\":1}"))
+                .andExpect(status().isOk());
+
+        verify(service).runAction(DAY, ProgressAction.WEIGHT_UP, "W", null);
+        verify(service).runAction(DAY, ProgressAction.STAGE2_ENTER, null, 1);
+    }
+
+    @Test
+    void 버튼_이름이_없거나_틀리면_400() throws Exception {
+        mvc.perform(post("/api/workouts/2026-12-23/actions")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"weight_type\":\"W\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("action: 값이 필요합니다"));
+        mvc.perform(post("/api/workouts/2026-12-23/actions")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"JUMP\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 날짜_형식이_틀리면_400() throws Exception {
         mvc.perform(get("/api/workouts/2026-02-30")).andExpect(status().isBadRequest());
     }
