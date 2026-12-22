@@ -195,6 +195,7 @@
 | GET | `/api/exercises` | 운동 정보 + 종목 상태 + 그룹별 현재 무게 | R5 |
 | GET | `/api/workouts/{date}` | 그날 종목 기록, 세트, 마침 여부, 결과 버튼 목록 | R5 |
 | PUT | `/api/workouts/{date}/exercises/{id}/sets/{setNo}` | 세트 저장 | R5 |
+| DELETE | `/api/workouts/{date}/exercises/{id}/sets/{setNo}` | 마지막 세트 삭제 (마치기 전만) | R5 |
 | POST | `/api/workouts/{date}/exercises/{id}/done` | 종목 완료 | R5 |
 | POST | `/api/workouts/{date}/exercises/{id}/skip` | 종목 건너뛰기 | R5 |
 | POST | `/api/workouts/{date}/finish` | 운동 마치기 | R5 |
