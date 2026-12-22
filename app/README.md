@@ -1,56 +1,42 @@
-# Welcome to your Expo app 👋
+# BodyShaper 앱
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo(SDK 58) + TypeScript + expo-router. 안드로이드만, 개발 빌드로 실행한다(Expo Go 안 씀).
 
-## Get started
+## 처음 한 번 (개발 PC)
 
-1. Install dependencies
+네이티브(C++) 빌드의 중간 파일 경로가 Windows 260자 제한을 넘는다. 아래 두 가지로 해결한다.
 
-   ```bash
-   npm install
+1. Windows 긴 경로 설정 (관리자 PowerShell):
+   ```powershell
+   New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
    ```
+2. CMake 3.31.6 설치 (긴 경로를 처리하는 ninja 1.12가 들어 있다). `plugins/with-cmake-version.js`가 이 버전을 쓰게 한다.
+   Android Studio의 SDK Manager > SDK Tools > CMake에서 설치하거나, `sdkmanager --package_file=<파일>`로 설치한다(파일 내용: `cmake;3.31.6`).
 
-2. Start the app
+## 실행
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```powershell
+npm install
+npm run android        # JDK 17로 빌드해서 연결된 기기/에뮬레이터에 설치하고 Metro를 띄운다
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+- `android/` 폴더는 빌드할 때 생성되고 커밋하지 않는다. 네이티브 설정은 `app.json`에 둔다.
+- 네이티브 설정(`app.json` 플러그인, 네이티브 라이브러리)을 바꾸면 `npm run android`로 다시 빌드한다. JS/TS만 바꾸면 Metro가 바로 반영한다.
+- 기본 서버 주소는 `.env`의 `EXPO_PUBLIC_API_URL`이다(커밋 안 함). 없으면 에뮬레이터용 `http://10.0.2.2:8080`을 쓴다. 앱 설정 화면에서 바꿀 수 있다.
 
-### Other setup steps
+## 검사
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```powershell
+npm run typecheck
+npm run lint
+```
 
-## Learn more
+## 구조
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+src/app/          화면 (파일 이름이 경로)
+src/api/          서버 요청
+src/components/   공통 컴포넌트
+src/theme/        디자인 토큰 (색, 글자, 간격)
+assets/fonts/     Pretendard (OFL)
+```

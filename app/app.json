@@ -7,7 +7,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "bodyshaper",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "android": {
       "package": "com.example.bodyshaper",
       "adaptiveIcon": {
@@ -44,16 +46,29 @@
               {
                 "fontFamily": "Pretendard",
                 "fontDefinitions": [
-                  { "path": "./assets/fonts/Pretendard-Regular.otf", "weight": 400 },
-                  { "path": "./assets/fonts/Pretendard-Medium.otf", "weight": 500 },
-                  { "path": "./assets/fonts/Pretendard-SemiBold.otf", "weight": 600 },
-                  { "path": "./assets/fonts/Pretendard-Bold.otf", "weight": 700 }
+                  {
+                    "path": "./assets/fonts/Pretendard-Regular.otf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./assets/fonts/Pretendard-Medium.otf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "./assets/fonts/Pretendard-SemiBold.otf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "./assets/fonts/Pretendard-Bold.otf",
+                    "weight": 700
+                  }
                 ]
               }
             ]
           }
         }
-      ]
+      ],
+      "./plugins/with-cmake-version"
     ],
     "experiments": {
       "typedRoutes": true,
