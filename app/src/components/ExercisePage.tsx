@@ -26,58 +26,48 @@ export function ExercisePage({ ex, info, position, busy, onEditSet }: Props) {
   const closed = isClosed(ex.status);
   const next = nextSetNo(ex);
 
+  // 오른쪽 위 서브타이틀: 다음에 할 세트 / 전체 세트
   const progress =
-    ex.status === 'SKIPPED'
-      ? '건너뜀'
-      : closed || next == null
-        ? '완료'
-        : `${next}세트째 / ${ex.set_count}세트`;
+    ex.status === 'SKIPPED' ? '건너뜀' : closed || next == null ? '완료' : `${next}/${ex.set_count} SET`;
 
   return (
     <View style={styles.root}>
       <Card>
         <View style={styles.titleRow}>
-          <AppText variant="title" style={styles.flex}>
-            {ex.name}
-          </AppText>
-          <AppText variant="caption" color="textTertiary" tabular>
+          <AppText variant="title">{ex.name}</AppText>
+          <AppText variant="caption" color="textTertiary" tabular style={styles.flex}>
             {position}
           </AppText>
+          <AppText variant="label" tabular color={closed ? 'success' : 'accent'}>
+            {progress}
+          </AppText>
         </View>
-        <AppText variant="headline" tabular color={closed ? 'success' : 'accent'}>
-          {progress}
-        </AppText>
 
-        {/* 세트: 저장한 횟수는 눌러서 고친다 */}
-        <View style={styles.sets}>
-          {Array.from({ length: ex.set_count }, (_, i) => {
-            const setNo = i + 1;
-            const saved = ex.sets.find((s) => s.set_no === setNo);
-            const isNext = !closed && setNo === next;
-            return (
+        {/* 저장한 세트: 눌러서 횟수를 고친다 */}
+        {ex.sets.length > 0 && (
+          <View style={styles.sets}>
+            {ex.sets.map((saved) => (
               <Pressable
-                key={setNo}
+                key={saved.set_no}
                 accessibilityRole="button"
-                accessibilityLabel={saved ? `${setNo}세트 ${saved.count}회, 눌러서 고치기` : `${setNo}세트 아직 안 함`}
-                disabled={!saved || busy}
-                onPress={() => onEditSet(setNo)}
+                accessibilityLabel={`${saved.set_no}세트 ${saved.count}회, 눌러서 고치기`}
+                disabled={busy}
+                onPress={() => onEditSet(saved.set_no)}
                 style={({ pressed }) => [
                   styles.set,
-                  {
-                    borderColor: isNext ? colors.accent : colors.border,
-                    backgroundColor: pressed ? colors.surfaceAlt : isNext ? colors.accentSoft : colors.surface,
-                  },
+                  { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceAlt : colors.surface },
                 ]}>
-                <AppText
-                  variant="label"
-                  tabular
-                  color={saved ? TONE_COLOR[setTone(saved.count, ex)] : isNext ? 'accent' : 'textTertiary'}>
-                  {saved ? `${saved.count}회` : isNext ? '지금' : '─'}
+                <AppText variant="label" tabular color={TONE_COLOR[setTone(saved.count, ex)]}>
+                  {saved.count}회
                 </AppText>
               </Pressable>
-            );
-          })}
-        </View>
+            ))}
+            {/* 칸 너비를 세트 수에 맞춘다 */}
+            {Array.from({ length: ex.set_count - ex.sets.length }, (_, k) => (
+              <View key={`empty-${k}`} style={styles.setSpace} />
+            ))}
+          </View>
+        )}
 
         {ex.unilateral && (
           <AppText variant="caption" color="accent">
@@ -109,6 +99,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   sets: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  setSpace: { flex: 1 },
   set: {
     flex: 1,
     minHeight: minTouch,

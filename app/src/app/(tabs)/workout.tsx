@@ -18,7 +18,6 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { CountDialog } from '@/components/CountDialog';
 import { DateBar } from '@/components/DateBar';
-import { ExerciseChips } from '@/components/ExerciseChips';
 import { ExercisePage } from '@/components/ExercisePage';
 import { RestBar } from '@/components/RestBar';
 import { Screen } from '@/components/Screen';
@@ -228,12 +227,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
   const editingEx = editing && day.exercises.find((e) => e.exercise_id === editing.exerciseId);
   const editingSet = editing && editingEx?.sets.find((s) => s.set_no === editing.setNo);
 
-  const header = (
-    <View>
-      <DateBar date={date} onChange={onDateChange} />
-      {mode === 'active' && <ExerciseChips exercises={day.exercises} index={index} onSelect={goTo} />}
-    </View>
-  );
+  const header = <DateBar date={date} onChange={onDateChange} />;
 
   const showFinish = mode === 'active' && day.started;
   const footer = (
