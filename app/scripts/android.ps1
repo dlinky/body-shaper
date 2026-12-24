@@ -18,5 +18,6 @@ if ($longPaths -ne 1) { throw 'Windows 긴 경로 설정이 꺼져 있다 (LongP
 
 Set-Location (Join-Path $PSScriptRoot '..')
 # npx는 npx.ps1로 실행되면 @args가 전달되지 않는다(--device 등이 사라짐). npx.cmd를 직접 부른다
-& npx.cmd expo run:android @args
+# 개발 빌드는 패키지가 com.example.bodyshaper.dev다(plugins/with-dev-variant.js). 설치 후 이 앱을 연다
+& npx.cmd expo run:android --app-id com.example.bodyshaper.dev @args
 exit $LASTEXITCODE
