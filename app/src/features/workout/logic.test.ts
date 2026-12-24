@@ -4,7 +4,6 @@ import type { ExerciseStatus } from '@/api/workout';
 
 import {
   clampRest,
-  exerciseSummary,
   finishConfirmMessage,
   formatSeconds,
   initialIndex,
@@ -73,17 +72,6 @@ describe('확인 문구', () => {
     expect(finishConfirmMessage(names)).toBe('덤벨 슈러그, 레터럴 레이즈가 남았습니다. 넘어가고 운동을 마칠까요?');
   });
 
-});
-
-describe('exerciseSummary', () => {
-  it('무게는 끝자리 0을 빼고 보여준다', () => {
-    expect(exerciseSummary({ weight: 8.5, stage: 1, target_count: 12, set_count: 3 })).toBe(
-      '8.5kg · 1단계 · 목표 12회 · 3세트',
-    );
-    expect(exerciseSummary({ weight: 7.0, stage: 2, target_count: 13, set_count: 3 })).toBe(
-      '7kg · 2단계 · 목표 13회 · 3세트',
-    );
-  });
 });
 
 describe('휴식 시간', () => {

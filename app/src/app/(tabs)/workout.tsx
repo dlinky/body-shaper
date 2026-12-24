@@ -14,7 +14,6 @@ import {
   type WorkoutDay,
   type WorkoutExercise,
 } from '@/api/workout';
-import { ActionRow } from '@/components/ActionRow';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -22,12 +21,11 @@ import { CountDialog } from '@/components/CountDialog';
 import { DateBar } from '@/components/DateBar';
 import { ExercisePage } from '@/components/ExercisePage';
 import { RestBar } from '@/components/RestBar';
+import { ResultView } from '@/components/ResultView';
 import { Screen } from '@/components/Screen';
-import { SetRow } from '@/components/SetRow';
 import { Stepper } from '@/components/Stepper';
 import { actionPrompt, actionsFor, isGroupAction, newActions } from '@/features/workout/actions';
 import {
-  exerciseSummary,
   finishConfirmMessage,
   formatSeconds,
   formatWeight,
@@ -37,7 +35,6 @@ import {
   nextSetNo,
   openNames,
   remainingSeconds,
-  setTone,
 } from '@/features/workout/logic';
 import { useRestTimer, type RestEnded } from '@/features/workout/rest-timer';
 import { formatMonthDay, todayKey, type DateKey } from '@/lib/date';
@@ -366,31 +363,11 @@ function DayView({ day, infos, onDateChange }: DayProps) {
               {day.finished_at?.slice(11, 16)}에 마침 · 세트를 누르면 횟수를 고칠 수 있습니다
             </AppText>
           </Card>
-          {day.exercises.map((ex) => (
-            <Card key={ex.exercise_id}>
-              <View style={styles.titleRow}>
-                <AppText variant="label" style={styles.flex}>
-                  {ex.name}
-                </AppText>
-                <AppText variant="caption" color={ex.status === 'SKIPPED' ? 'textTertiary' : 'success'}>
-                  {ex.status === 'SKIPPED' ? '건너뜀' : '완료'}
-                </AppText>
-              </View>
-              <AppText variant="caption" color="textSecondary" tabular>
-                {exerciseSummary(ex)}
-              </AppText>
-              {ex.sets.map((s) => (
-                <SetRow
-                  key={s.set_no}
-                  setNo={s.set_no}
-                  count={s.count}
-                  tone={setTone(s.count, ex)}
-                  onPress={busy ? undefined : () => setEditing({ exerciseId: ex.exercise_id, setNo: s.set_no })}
-                />
-              ))}
-              <ActionRow actions={actionsFor(ex, day.actions)} busy={busy} onPress={onActionPress} />
-            </Card>
-          ))}
+          <ResultView
+            day={day}
+            busy={busy}
+            onEditSet={(exerciseId, setNo) => setEditing({ exerciseId, setNo })}
+          />
           {date !== today && <Button label="오늘 운동 시작" onPress={() => onDateChange(today)} />}
         </>
       )}

@@ -64,13 +64,6 @@ export function finishConfirmMessage(names: string[]): string {
   return `${list}${subjectParticle(list)} 남았습니다. 넘어가고 운동을 마칠까요?`;
 }
 
-/** "8.5kg · 1단계 · 목표 12회 · 3세트" */
-export function exerciseSummary(
-  ex: Pick<WorkoutExercise, 'weight' | 'stage' | 'target_count' | 'set_count'>,
-): string {
-  return `${formatWeight(ex.weight)}kg · ${ex.stage}단계 · 목표 ${ex.target_count}회 · ${ex.set_count}세트`;
-}
-
 /** 8.5 → "8.5", 7 → "7" */
 export function formatWeight(weight: number): string {
   return String(Number(weight));
