@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
@@ -14,6 +15,13 @@ export function ServerStatusCard() {
   const colors = useColors();
   const { url } = useServerUrl();
   const health = useHealth();
+  const queryClient = useQueryClient();
+
+  /** 서버 확인과 함께, 실패한 채 화면에 떠 있는 요청(대시보드 카드 등)도 다시 불러온다 */
+  const retry = () => {
+    health.refetch();
+    queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' });
+  };
 
   const ok = health.isSuccess;
   const checking = health.isFetching;
@@ -35,7 +43,7 @@ export function ServerStatusCard() {
         {url}
       </AppText>
       {health.isError && (
-        <Button label="다시 시도" loading={checking} onPress={() => health.refetch()} />
+        <Button label="다시 시도" loading={checking} onPress={retry} />
       )}
     </Card>
   );
