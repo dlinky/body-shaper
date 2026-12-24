@@ -64,13 +64,6 @@ export function finishConfirmMessage(names: string[]): string {
   return `${list}${subjectParticle(list)} 남았습니다. 넘어가고 운동을 마칠까요?`;
 }
 
-/** 세트가 있는데 '건너뛰기'를 눌렀을 때 */
-export function skipWithSetsMessage(setCount: number): string {
-  return `저장한 세트가 ${setCount}개 있습니다. 여기까지 하고 넘어갈까요?`;
-}
-
-export const DONE_WITHOUT_SETS_MESSAGE = '저장한 세트가 없습니다. 이 종목을 건너뛸까요?';
-
 /** "8.5kg · 1단계 · 목표 12회 · 3세트" */
 export function exerciseSummary(
   ex: Pick<WorkoutExercise, 'weight' | 'stage' | 'target_count' | 'set_count'>,

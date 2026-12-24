@@ -25,10 +25,10 @@ import { Screen } from '@/components/Screen';
 import { SetRow } from '@/components/SetRow';
 import { Stepper } from '@/components/Stepper';
 import {
-  DONE_WITHOUT_SETS_MESSAGE,
   exerciseSummary,
   finishConfirmMessage,
   formatSeconds,
+  formatWeight,
   initialIndex,
   isClosed,
   nextOpenIndex,
@@ -36,7 +36,6 @@ import {
   openNames,
   remainingSeconds,
   setTone,
-  skipWithSetsMessage,
 } from '@/features/workout/logic';
 import { useRestTimer, type RestEnded } from '@/features/workout/rest-timer';
 import { formatMonthDay, todayKey, type DateKey } from '@/lib/date';
@@ -116,15 +115,13 @@ function DayView({ day, infos, onDateChange }: DayProps) {
   const date = day.reg_dt;
   const today = todayKey();
   const command = useWorkoutCommand();
-  const { timer, start: startRest, skip: skipRest, retarget: retargetRest, clear: clearRest, onEnd } = useRestTimer();
+  const { timer, start: startRest, skip: skipRest, clear: clearRest, onEnd } = useRestTimer();
   const [message, setMessage] = useState<string | null>(null);
   const [index, setIndex] = useState(() => initialIndex(day.exercises));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [width, setWidth] = useState(0);
   /** 입력 중인 다음 세트 횟수 ("종목-세트" → 횟수). 없으면 목표 횟수 */
   const [drafts, setDrafts] = useState<Record<string, number>>({});
-  /** 끝낸 뒤 세트를 더 하는 종목 */
-  const [resuming, setResuming] = useState<number[]>([]);
   const listRef = useRef<FlatList<WorkoutExercise>>(null);
 
   const busy = command.isPending;
@@ -192,29 +189,6 @@ function DayView({ day, infos, onDateChange }: DayProps) {
     return true;
   }
 
-  async function close(ex: WorkoutExercise, type: 'done' | 'skip') {
-    const next = await run({ type, date, exerciseId: ex.exercise_id });
-    if (!next) return;
-    moveAfter(next, ex.exercise_id);
-    // 휴식 중이면 다음 할 일을 새 종목으로 바꾼다. 남은 종목이 없으면 휴식을 끝낸다
-    if (timer?.date === date) {
-      const from = next.exercises.findIndex((e) => e.exercise_id === ex.exercise_id);
-      const to = nextOpenIndex(next.exercises, from);
-      if (to == null) await skipRest();
-      else await retargetRest(`${next.exercises[to].name} ${next.exercises[to].sets.length + 1}세트`);
-    }
-  }
-
-  function onDone(ex: WorkoutExercise) {
-    if (ex.sets.length === 0) confirm(DONE_WITHOUT_SETS_MESSAGE, '건너뛰기', () => close(ex, 'skip'));
-    else close(ex, 'done');
-  }
-
-  function onSkip(ex: WorkoutExercise) {
-    if (ex.sets.length > 0) confirm(skipWithSetsMessage(ex.sets.length), '넘어가기', () => close(ex, 'done'));
-    else close(ex, 'skip');
-  }
-
   function onFinish() {
     const names = openNames(day.exercises);
     const finish = async () => {
@@ -235,9 +209,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
   // 화면 아래 고정 입력: 지금 보는 종목의 다음 세트
   const current = mode === 'active' ? day.exercises[index] : undefined;
   const currentNext = current ? nextSetNo(current) : null;
-  const inputOpenFor = (ex: WorkoutExercise) =>
-    nextSetNo(ex) != null && (!isClosed(ex.status) || resuming.includes(ex.exercise_id));
-  const showInput = current != null && currentNext != null && inputOpenFor(current);
+  const showInput = current != null && currentNext != null && !isClosed(current.status);
   const draftKey = current ? `${current.exercise_id}-${currentNext}` : '';
   const draft = current ? (drafts[draftKey] ?? current.target_count) : 0;
 
@@ -246,9 +218,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
     const ex = current;
     const setNo = currentNext;
     const count = draft;
-    const save = async () => {
-      if (await saveSet(ex, setNo, count)) setResuming((ids) => ids.filter((id) => id !== ex.exercise_id));
-    };
+    const save = () => saveSet(ex, setNo, count);
     // 휴식 중에 누르면 실수인지 묻는다
     const left = timer && timer.date === date ? remainingSeconds(timer.endAt, Date.now()) : 0;
     if (left > 0) confirm(`휴식이 ${formatSeconds(left)} 남았습니다. 지금 저장할까요?`, '저장', save);
@@ -299,7 +269,9 @@ function DayView({ day, infos, onDateChange }: DayProps) {
       {(showInput || showFinish) && (
         <View style={styles.bottomRow}>
           <AppText variant="caption" color="textTertiary" tabular style={styles.flex}>
-            {showInput && current ? `${current.name} · 최소 ${current.min_count}회 · 목표 ${current.target_count}회` : ''}
+            {showInput && current
+              ? `${formatWeight(current.weight)}kg · 목표 ${current.target_count}회 · 최소 ${current.min_count}회`
+              : ''}
           </AppText>
           {showFinish && (
             <Button
@@ -405,11 +377,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
                       info={infos?.find((info) => info.id === item.exercise_id)}
                       position={`${i + 1} / ${day.exercises.length}`}
                       busy={busy}
-                      inputOpen={inputOpenFor(item)}
-                      onResume={() => setResuming((ids) => [...ids, item.exercise_id])}
                       onEditSet={(setNo) => setEditing({ exerciseId: item.exercise_id, setNo })}
-                      onDone={() => onDone(item)}
-                      onSkip={() => onSkip(item)}
                     />
                   </View>
                 )}

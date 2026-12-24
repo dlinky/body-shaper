@@ -60,8 +60,6 @@ type RestTimerValue = {
   skip: () => Promise<void>;
   /** 끝 알림 없이 조용히 없앤다 (휴식을 시작한 세트를 지웠을 때) */
   clear: () => Promise<void>;
-  /** 남은 시간은 그대로 두고 다음 할 일만 바꾼다 (휴식 중에 종목을 끝냈을 때) */
-  retarget: (nextLabel: string) => Promise<void>;
 };
 
 const RestTimerContext = createContext<RestTimerValue | null>(null);
@@ -182,18 +180,6 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 
   const skip = useCallback(async () => finish(true), [finish]);
 
-  const retarget = useCallback(
-    async (nextLabel: string) => {
-      const current = timerRef.current;
-      if (!current) return;
-      await cancel(current.notificationId);
-      const notificationId = await schedule(current.endAt, nextLabel);
-      // 이미 다음 종목으로 넘겼으므로 끝날 때 다시 넘기지 않는다
-      update({ ...current, nextLabel, afterLastSet: false, notificationId });
-    },
-    [update],
-  );
-
   const clear = useCallback(async () => {
     await cancel(timerRef.current?.notificationId ?? null);
     update(null);
@@ -228,7 +214,6 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         start,
         adjust,
         skip,
-        retarget,
         clear,
       }}>
       {children}

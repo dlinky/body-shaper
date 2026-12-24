@@ -13,7 +13,6 @@ import {
   openNames,
   remainingSeconds,
   setTone,
-  skipWithSetsMessage,
   subjectParticle,
 } from './logic';
 
@@ -74,9 +73,6 @@ describe('확인 문구', () => {
     expect(finishConfirmMessage(names)).toBe('덤벨 슈러그, 레터럴 레이즈가 남았습니다. 넘어가고 운동을 마칠까요?');
   });
 
-  it('세트가 있는데 건너뛰기', () => {
-    expect(skipWithSetsMessage(2)).toBe('저장한 세트가 2개 있습니다. 여기까지 하고 넘어갈까요?');
-  });
 });
 
 describe('exerciseSummary', () => {
