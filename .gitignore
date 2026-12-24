@@ -39,3 +39,7 @@ out/
 
 ### Node ###
 node_modules/
+
+### 미니PC 배포 (기기마다 다른 실행 파일과 로그) ###
+/run-server.bat
+*.log
