@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { ExerciseInfo, WorkoutExercise } from '@/api/workout';
+import type { ExerciseInfo, WorkoutAction, WorkoutExercise } from '@/api/workout';
 import { isClosed, setTone, type SetTone } from '@/features/workout/logic';
 import { minTouch, radius, spacing, useColors, type ColorName } from '@/theme';
 
+import { ActionRow } from './ActionRow';
 import { AppText } from './AppText';
 import { Card } from './Card';
 
@@ -13,6 +14,9 @@ type Props = {
   position: string;
   busy: boolean;
   onEditSet: (setNo: number) => void;
+  /** 이 종목(무게 버튼은 그룹)의 승급/감량 버튼 */
+  actions: WorkoutAction[];
+  onAction: (action: WorkoutAction) => void;
 };
 
 const TONE_COLOR: Record<SetTone, ColorName> = { good: 'success', short: 'warning', under: 'danger' };
@@ -21,7 +25,7 @@ const TONE_COLOR: Record<SetTone, ColorName> = { good: 'success', short: 'warnin
  * 종목 한 페이지. 운동하는 동안 필요한 것만 보인다: 어떤 운동인지(자극 부위, 순서), 저장한 세트, 동작 설명.
  * 다음 세트 입력과 저장 버튼은 화면 아래 고정 영역에 있다.
  */
-export function ExercisePage({ ex, info, position, busy, onEditSet }: Props) {
+export function ExercisePage({ ex, info, position, busy, onEditSet, actions, onAction }: Props) {
   const colors = useColors();
   const closed = isClosed(ex.status);
 
@@ -73,6 +77,7 @@ export function ExercisePage({ ex, info, position, busy, onEditSet }: Props) {
             한쪽씩 · 횟수는 한쪽 기준
           </AppText>
         )}
+        <ActionRow actions={actions} busy={busy} onPress={onAction} />
       </Card>
 
       {info && (info.setup || info.howto.length > 0) && (

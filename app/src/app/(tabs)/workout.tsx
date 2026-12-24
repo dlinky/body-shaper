@@ -9,10 +9,12 @@ import {
   useWorkoutCommand,
   useWorkoutDay,
   type ExerciseInfo,
+  type WorkoutAction,
   type WorkoutCommand,
   type WorkoutDay,
   type WorkoutExercise,
 } from '@/api/workout';
+import { ActionRow } from '@/components/ActionRow';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -23,6 +25,7 @@ import { RestBar } from '@/components/RestBar';
 import { Screen } from '@/components/Screen';
 import { SetRow } from '@/components/SetRow';
 import { Stepper } from '@/components/Stepper';
+import { actionPrompt, actionsFor, isGroupAction, newActions } from '@/features/workout/actions';
 import {
   exerciseSummary,
   finishConfirmMessage,
@@ -139,15 +142,63 @@ function DayView({ day, infos, onDateChange }: DayProps) {
     listRef.current?.scrollToIndex({ index: i, animated: true });
   }
 
-  /** 요청을 보내고 실패하면 아래에 문구를 보여준다. 성공하면 그날 화면 */
+  /**
+   * 요청을 보내고 실패하면 아래에 문구를 보여준다. 성공하면 그날 화면.
+   * 응답에 새로 생긴 승급/감량 버튼이 있으면 차례로 묻는다 (R7).
+   */
   async function run(cmd: WorkoutCommand): Promise<WorkoutDay | null> {
     setMessage(null);
+    let next: WorkoutDay;
     try {
-      return await command.mutateAsync(cmd);
+      next = await command.mutateAsync(cmd);
     } catch (e) {
       setMessage(errorMessage(e));
       return null;
     }
+    if (cmd.type !== 'action') {
+      askActions(newActions(cmd.date === date ? day.actions : undefined, next.actions), next);
+    }
+    return next;
+  }
+
+  function runAction(a: WorkoutAction, on: DateKey) {
+    return run({
+      type: 'action',
+      date: on,
+      action: a.action,
+      ...(isGroupAction(a) ? { weightType: a.weight_type ?? undefined } : { exerciseId: a.exercise_id ?? undefined }),
+    });
+  }
+
+  /** 승급/감량을 하나씩 묻는다. "그대로"면 넘어간다(버튼은 종목 카드에 남음) */
+  function askActions(list: WorkoutAction[], on: WorkoutDay) {
+    const [first, ...rest] = list;
+    if (!first) return;
+    const { title, message, yes } = actionPrompt(first, on);
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: '그대로', style: 'cancel', onPress: () => askActions(rest, on) },
+        {
+          text: yes,
+          onPress: async () => {
+            await runAction(first, on.reg_dt);
+            askActions(rest, on);
+          },
+        },
+      ],
+      { cancelable: false },
+    );
+  }
+
+  /** 종목 카드의 버튼을 누르면 같은 문구로 확인한다 */
+  function onActionPress(a: WorkoutAction) {
+    const { title, message, yes } = actionPrompt(a, day);
+    Alert.alert(title, message, [
+      { text: '취소', style: 'cancel' },
+      { text: yes, onPress: () => runAction(a, date) },
+    ]);
   }
 
   /** 끝난 종목 다음의 안 끝난 종목으로 */
@@ -337,6 +388,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
                   onPress={busy ? undefined : () => setEditing({ exerciseId: ex.exercise_id, setNo: s.set_no })}
                 />
               ))}
+              <ActionRow actions={actionsFor(ex, day.actions)} busy={busy} onPress={onActionPress} />
             </Card>
           ))}
           {date !== today && <Button label="오늘 운동 시작" onPress={() => onDateChange(today)} />}
@@ -359,7 +411,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 data={day.exercises}
-                extraData={busy}
+                extraData={[busy, day.actions]}
                 keyExtractor={(ex) => String(ex.exercise_id)}
                 initialScrollIndex={index}
                 getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
@@ -372,6 +424,8 @@ function DayView({ day, infos, onDateChange }: DayProps) {
                       position={`${i + 1} / ${day.exercises.length}`}
                       busy={busy}
                       onEditSet={(setNo) => setEditing({ exerciseId: item.exercise_id, setNo })}
+                      actions={actionsFor(item, day.actions)}
+                      onAction={onActionPress}
                     />
                   </View>
                 )}
