@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ExerciseInfo, WorkoutExercise } from '@/api/workout';
-import { isClosed, nextSetNo, setTone, type SetTone } from '@/features/workout/logic';
+import { isClosed, setTone, type SetTone } from '@/features/workout/logic';
 import { minTouch, radius, spacing, useColors, type ColorName } from '@/theme';
 
 import { AppText } from './AppText';
@@ -18,28 +18,27 @@ type Props = {
 const TONE_COLOR: Record<SetTone, ColorName> = { good: 'success', short: 'warning', under: 'danger' };
 
 /**
- * 종목 한 페이지. 운동하는 동안 필요한 것만 보인다: 어떤 운동의 몇 세트째인지, 동작 설명.
+ * 종목 한 페이지. 운동하는 동안 필요한 것만 보인다: 어떤 운동인지(자극 부위, 순서), 저장한 세트, 동작 설명.
  * 다음 세트 입력과 저장 버튼은 화면 아래 고정 영역에 있다.
  */
 export function ExercisePage({ ex, info, position, busy, onEditSet }: Props) {
   const colors = useColors();
   const closed = isClosed(ex.status);
-  const next = nextSetNo(ex);
 
-  // 오른쪽 위 서브타이틀: 다음에 할 세트 / 전체 세트
-  const progress =
-    ex.status === 'SKIPPED' ? '건너뜀' : closed || next == null ? '완료' : `${next}/${ex.set_count} SET`;
+  // 끝낸 종목은 순서 옆에 상태를 붙인다
+  const status = ex.status === 'SKIPPED' ? ' · 건너뜀' : closed ? ' · 완료' : '';
 
   return (
     <View style={styles.root}>
       <Card>
         <View style={styles.titleRow}>
           <AppText variant="title">{ex.name}</AppText>
-          <AppText variant="caption" color="textTertiary" tabular style={styles.flex}>
-            {position}
+          <AppText variant="caption" color="textTertiary" numberOfLines={1} style={styles.flex}>
+            {info?.target}
           </AppText>
           <AppText variant="label" tabular color={closed ? 'success' : 'accent'}>
-            {progress}
+            {position}
+            {status}
           </AppText>
         </View>
 
@@ -79,9 +78,6 @@ export function ExercisePage({ ex, info, position, busy, onEditSet }: Props) {
       {info && (info.setup || info.howto.length > 0) && (
         <Card>
           <AppText variant="label">동작 설명</AppText>
-          <AppText variant="caption" color="textTertiary">
-            {info.target}
-          </AppText>
           {info.setup && <AppText color="textSecondary">{info.setup}</AppText>}
           {info.howto.map((line, i) => (
             <AppText key={i}>

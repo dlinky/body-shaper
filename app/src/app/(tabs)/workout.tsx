@@ -251,7 +251,7 @@ function DayView({ day, infos, onDateChange }: DayProps) {
           />
           <View style={styles.flex}>
             <Button
-              label={`${currentNext}세트 저장`}
+              label={`${currentNext}/${current.set_count} 세트 완료`}
               size="large"
               loading={busy && command.variables?.type === 'saveSet'}
               disabled={busy}
