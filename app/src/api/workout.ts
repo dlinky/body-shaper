@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { DateKey } from '@/lib/date';
 
-import { request } from './client';
+import { ApiError, request } from './client';
 import { useServerUrl } from './server-url';
 
 /** 그날 종목 상태. NOT_STARTED는 아직 기록이 없는 종목 */
@@ -74,8 +74,28 @@ export type Exercises = {
   exercises: ExerciseInfo[];
 };
 
+/** GET /api/workouts/latest: 가장 최근 운동 날. finished_at이 null이면 진행 중 */
+export type LatestWorkout = { reg_dt: DateKey; finished_at: string | null };
+
 const dayKey = (url: string, date: DateKey) => ['workout-day', url, date] as const;
 const exercisesKey = (url: string) => ['exercises', url] as const;
+const latestKey = (url: string) => ['workout-latest', url] as const;
+
+/** 가장 최근 운동 날. 운동 기록이 없으면(404) null */
+export function useLatestWorkout() {
+  const { url } = useServerUrl();
+  return useQuery({
+    queryKey: latestKey(url),
+    queryFn: async () => {
+      try {
+        return await request<LatestWorkout>(url, '/api/workouts/latest');
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+  });
+}
 
 export function useExercises() {
   const { url } = useServerUrl();
@@ -148,6 +168,7 @@ function commandRequest(cmd: WorkoutCommand): { path: string; init: RequestInit 
  * 응답(그날 화면 전체)으로 그날 캐시를 바꾼다.
  * 한 날의 변화가 다른 날의 시작 가능 여부를 바꾸므로 다른 날 캐시는 다시 불러오게 한다.
  * 마치기와 버튼 실행은 현재 상태(무게/단계)를 바꿀 수 있어서 운동 정보도 다시 불러온다.
+ * 최근 운동 날(대시보드)은 요청마다 다시 불러온다.
  */
 export function useWorkoutCommand() {
   const { url } = useServerUrl();
@@ -163,6 +184,7 @@ export function useWorkoutCommand() {
         queryKey: ['workout-day', url],
         predicate: (q) => q.queryKey[2] !== day.reg_dt,
       });
+      queryClient.invalidateQueries({ queryKey: latestKey(url) });
       if (cmd.type === 'finish' || cmd.type === 'action') {
         queryClient.invalidateQueries({ queryKey: exercisesKey(url) });
       }

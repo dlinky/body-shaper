@@ -31,6 +31,17 @@ export function formatMonthDay(key: DateKey): string {
   return `${m}월 ${d}일`;
 }
 
+/** "12/22" (차트 축, 최근 값 날짜) */
+export function formatShortDate(key: DateKey): string {
+  const [, m, d] = key.split('-').map(Number);
+  return `${m}/${d}`;
+}
+
+/** to − from (일). 같은 날이면 0 */
+export function daysBetween(from: DateKey, to: DateKey): number {
+  return Math.round((fromDateKey(to).getTime() - fromDateKey(from).getTime()) / 86_400_000);
+}
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** "12월 22일 (화)". 올해가 아니면 앞에 연도를 붙인다. */

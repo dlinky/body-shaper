@@ -26,6 +26,16 @@ export type BodyRecord = {
 export type BodyRecordInput = Omit<BodyRecord, 'reg_dt'>;
 
 const bodyKey = (url: string, date: DateKey) => ['body-record', url, date] as const;
+const bodyListKey = (url: string) => ['body-records', url] as const;
+
+/** 전체 기간의 체형기록(날짜순). 차트 기간과 진행도는 앱에서 계산한다(하루 한 건이라 작다) */
+export function useBodyRecords() {
+  const { url } = useServerUrl();
+  return useQuery({
+    queryKey: bodyListKey(url),
+    queryFn: () => request<BodyRecord[]>(url, '/api/body-records'),
+  });
+}
 
 /**
  * 그날 체형기록. 기록이 없으면(404) null이다.
@@ -58,6 +68,9 @@ export function useSaveBodyRecord(date: DateKey) {
         method: 'PUT',
         body: JSON.stringify(input),
       }),
-    onSuccess: (saved) => queryClient.setQueryData(bodyKey(url, date), saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(bodyKey(url, date), saved);
+      queryClient.invalidateQueries({ queryKey: bodyListKey(url) });
+    },
   });
 }
