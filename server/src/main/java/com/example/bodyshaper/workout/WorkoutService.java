@@ -178,7 +178,7 @@ public class WorkoutService {
     }
 
     /**
-     * 결과 화면 버튼 실행. 지금 나오는 버튼만 실행할 수 있고, 같은 날 같은 대상의 같은 버튼은 한 번만 된다.
+     * 승급/감량 버튼 실행. 지금 나오는 버튼만 실행할 수 있고, 같은 날 같은 대상의 같은 버튼은 한 번만 된다.
      * 상태 변경과 progress_log 기록을 한 트랜잭션으로 한다. 바뀐 상태는 다음 운동부터 적용된다.
      */
     @Transactional
@@ -189,9 +189,8 @@ public class WorkoutService {
         if (!action.isGroupAction() && exerciseId == null) {
             throw new BadRequestException("exercise_id: 값이 필요합니다");
         }
-        boolean finished = dayRepository.findById(date).map(WorkoutDay::isFinished).orElse(false);
-        if (!actionsOpen(date, finished)) {
-            throw new ConflictException("결과 버튼은 가장 최근에 '운동 마치기'를 한 날에만 누를 수 있습니다");
+        if (!actionsOpen(date, dayRepository.existsById(date))) {
+            throw new ConflictException("승급/감량 버튼은 가장 최근 운동 날에만 누를 수 있습니다");
         }
         List<ExerciseInfo> infos = infoRepository.findByActiveTrueOrderBySortOrder();
         ProgressJudge.Suggestion suggestion = ProgressJudge.judge(judgeItems(infos, exercises(date, infos)), ladders())
@@ -243,7 +242,7 @@ public class WorkoutService {
         boolean canFinish = started && !finished && exercises.stream().allMatch(e -> e.status().isClosed());
         return new WorkoutDayDto(date, started, day.map(WorkoutDay::getFinishedAt).orElse(null),
                 blocked == null, blocked, unfinished, canFinish, exercises,
-                actions(date, finished, infos, exercises));
+                actions(date, started, infos, exercises));
     }
 
     /** 그날 활성 종목. 기록이 있으면 복사된 기준값, 없으면 현재 상태로 채운 미리보기 */
@@ -279,10 +278,10 @@ public class WorkoutService {
     }
 
     /** 결과 화면 버튼: 실행할 수 있는 버튼(가장 최근에 마친 날만) + 이미 누른 버튼 */
-    private List<WorkoutDayDto.Action> actions(LocalDate date, boolean finished, List<ExerciseInfo> infos,
+    private List<WorkoutDayDto.Action> actions(LocalDate date, boolean started, List<ExerciseInfo> infos,
             List<WorkoutDayDto.Exercise> exercises) {
         List<ProgressLog> logs = logRepository.findByRegDtOrderById(date);
-        List<ProgressJudge.Suggestion> suggestions = actionsOpen(date, finished)
+        List<ProgressJudge.Suggestion> suggestions = actionsOpen(date, started)
                 ? ProgressJudge.judge(judgeItems(infos, exercises), ladders())
                 : List.of();
 
@@ -306,9 +305,9 @@ public class WorkoutService {
         return result;
     }
 
-    /** 버튼은 마친 날이고 그 뒤에 운동 날이 없을 때만 나온다 (진행 규칙 7절) */
-    boolean actionsOpen(LocalDate date, boolean finished) {
-        return finished && !dayRepository.existsByRegDtAfter(date);
+    /** 버튼은 시작한 날(진행 중이든 마쳤든)이고 그 뒤에 운동 날이 없을 때만 나온다 (진행 규칙 7절) */
+    boolean actionsOpen(LocalDate date, boolean started) {
+        return started && !dayRepository.existsByRegDtAfter(date);
     }
 
     List<ProgressJudge.Item> judgeItems(List<ExerciseInfo> infos, List<WorkoutDayDto.Exercise> exercises) {

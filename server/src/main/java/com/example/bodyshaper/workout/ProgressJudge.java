@@ -88,6 +88,13 @@ public final class ProgressJudge {
             return List.of(); // 그룹에 기록이 하나도 없음
         }
 
+        // 그룹이 아직 안 끝났으면 무게 버튼은 정하지 않는다 (아직 안 한 종목에 바뀐 무게가 복사되지 않게).
+        // 끝난 종목에 min 미달이 있으면 그룹이 끝날 때 감량이므로 버튼 없음, 아니면 끝난 종목별 단계/횟수 버튼
+        boolean groupClosed = group.stream().allMatch(i -> i.status().isClosed());
+        if (!groupClosed) {
+            return group.stream().anyMatch(Item::underMin) ? List.of() : stageButtons(type, group);
+        }
+
         // 1. min 미달이 하나라도 있으면 무게 감량만
         if (group.stream().anyMatch(Item::underMin)) {
             return List.of(weightButton(ProgressAction.WEIGHT_DOWN, type, weight, lower(ladder, weight), "최소 무게"));
@@ -101,6 +108,11 @@ public final class ProgressJudge {
         }
 
         // 3. 종목마다
+        return stageButtons(type, group);
+    }
+
+    /** max 달성한 종목마다 2단계 진입(1단계) 또는 횟수 증량(2단계) */
+    private static List<Suggestion> stageButtons(String type, List<Item> group) {
         List<Suggestion> result = new ArrayList<>();
         for (Item i : group) {
             if (!i.maxReached()) {

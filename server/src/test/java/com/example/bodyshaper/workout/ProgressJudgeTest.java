@@ -2,6 +2,7 @@ package com.example.bodyshaper.workout;
 
 import static com.example.bodyshaper.workout.ExerciseStatus.DONE;
 import static com.example.bodyshaper.workout.ExerciseStatus.IN_PROGRESS;
+import static com.example.bodyshaper.workout.ExerciseStatus.NOT_STARTED;
 import static com.example.bodyshaper.workout.ExerciseStatus.SKIPPED;
 import static com.example.bodyshaper.workout.ProgressAction.EXTRA_COUNT;
 import static com.example.bodyshaper.workout.ProgressAction.STAGE2_ENTER;
@@ -256,5 +257,62 @@ class ProgressJudgeTest {
                 item(3, "W", DONE, w95, 1, 15, 15, 15, 2, 15, 15));
         assertThat(buttons(day4)).containsExactly("WEIGHT_DOWN:W");
         assertThat(day4.get(0).detail()).isEqualTo("9.5→8.5");
+    }
+
+    /** 운동 중 판정 (R7): 그룹이 안 끝났으면 무게 버튼 없이 끝난 종목의 단계/횟수 버튼만 */
+    @Nested
+    class 운동_중 {
+
+        static Item notStarted(int id, String type, int setCount) {
+            return item(id, type, NOT_STARTED, null, 1, 0, 0, 0, setCount);
+        }
+
+        static Item inProgress(Item i) {
+            return new Item(i.exerciseId(), i.weightType(), IN_PROGRESS, i.weight(), i.stage(), i.minCount(),
+                    i.targetCount(), i.maxCount(), i.setCount(), i.counts());
+        }
+
+        @Test
+        void 첫_종목이_max면_그룹이_안_끝나도_2단계_진입() {
+            var result = judge(a(1, 0, 12, 12, 12), notStarted(2, "W", 3), notStarted(3, "W", 2), notStarted(4, "L", 3));
+            assertThat(buttons(result)).containsExactly("STAGE2_ENTER:1");
+        }
+
+        @Test
+        void 진행_중인_종목은_판정하지_않는다() {
+            var result = judge(a(1, 0, 12, 12, 12), inProgress(b(1, 0, 12, 12)), notStarted(3, "W", 2),
+                    notStarted(4, "L", 3));
+            assertThat(buttons(result)).containsExactly("STAGE2_ENTER:1");
+        }
+
+        @Test
+        void 끝난_종목에_min_미달이_있으면_그룹이_끝날_때까지_버튼_없음() {
+            var result = judge(a(1, 0, 12, 12, 12), b(1, 0, 9, 12, 12), notStarted(3, "W", 2), notStarted(4, "L", 3));
+            assertThat(result).isEmpty();
+        }
+
+        @Test
+        void 그룹이_끝나면_min_미달은_감량만() {
+            var result = judge(a(1, 0, 12, 12, 12), b(1, 0, 9, 12, 12), c(1, 0, 15, 15), notStarted(4, "L", 3));
+            assertThat(buttons(result)).containsExactly("WEIGHT_DOWN:W");
+        }
+
+        @Test
+        void 그룹이_안_끝나면_2단계_max여도_무게_증량은_없다() {
+            var result = judge(a(2, 0, 12, 12, 12), b(2, 0, 12, 12, 12), notStarted(3, "W", 2), notStarted(4, "L", 3));
+            assertThat(buttons(result)).containsExactly("EXTRA_COUNT:1", "EXTRA_COUNT:2");
+        }
+
+        @Test
+        void 그룹이_끝나면_무게_증량만() {
+            var result = judge(a(2, 0, 12, 12, 12), b(2, 0, 12, 12, 12), c(2, 0, 15, 15), notStarted(4, "L", 3));
+            assertThat(buttons(result)).containsExactly("WEIGHT_UP:W");
+        }
+
+        @Test
+        void 다른_그룹은_따로_판정한다() {
+            var result = judge(notStarted(1, "W", 3), notStarted(2, "W", 3), notStarted(3, "W", 2), l(2, 0, 15, 15, 15));
+            assertThat(buttons(result)).containsExactly("WEIGHT_UP:L");
+        }
     }
 }
