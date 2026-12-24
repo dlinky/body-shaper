@@ -10,38 +10,31 @@ import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
 import { SetRow } from './SetRow';
-import { Stepper } from './Stepper';
 
 type Props = {
   ex: WorkoutExercise;
   info: ExerciseInfo | undefined;
   position: string;
   busy: boolean;
-  /** 저장에 성공하면 true */
-  onSaveSet: (setNo: number, count: number) => Promise<boolean>;
+  /** 화면 아래에서 다음 세트를 입력하는 중 (다음 세트 줄을 표시) */
+  inputOpen: boolean;
   onEditSet: (setNo: number) => void;
   onDone: () => void;
   onSkip: () => void;
+  /** 끝낸 종목에 세트를 더 할 때 */
+  onResume: () => void;
 };
 
-/** 종목 한 페이지: 기준값, 세트 목록, 다음 세트 입력, 완료/건너뛰기, 동작 요령 */
-export function ExercisePage({ ex, info, position, busy, onSaveSet, onEditSet, onDone, onSkip }: Props) {
+/**
+ * 종목 한 페이지: 기준값, 세트 목록, 완료/건너뛰기, 동작 요령.
+ * 다음 세트 입력과 저장 버튼은 화면 크기와 상관없이 늘 보이도록 화면 아래 고정 영역에 둔다.
+ */
+export function ExercisePage({ ex, info, position, busy, inputOpen, onEditSet, onDone, onSkip, onResume }: Props) {
   const colors = useColors();
-  const [draft, setDraft] = useState(ex.target_count);
-  const [resuming, setResuming] = useState(false);
   const [howtoOpen, setHowtoOpen] = useState(false);
 
   const closed = isClosed(ex.status);
   const next = nextSetNo(ex);
-  const showInput = next != null && (!closed || resuming);
-
-  async function save() {
-    if (next == null) return;
-    if (await onSaveSet(next, draft)) {
-      setDraft(ex.target_count);
-      setResuming(false);
-    }
-  }
 
   return (
     <View style={styles.root}>
@@ -83,30 +76,12 @@ export function ExercisePage({ ex, info, position, busy, onSaveSet, onEditSet, o
                 setNo={setNo}
                 count={saved?.count ?? null}
                 tone={saved ? setTone(saved.count, ex) : undefined}
-                next={showInput && setNo === next}
+                next={inputOpen && setNo === next}
                 onPress={saved && !busy ? () => onEditSet(setNo) : undefined}
               />
             );
           })}
         </View>
-
-        {showInput && (
-          <View style={styles.input}>
-            <Stepper
-              label={`${next}세트 횟수`}
-              value={draft}
-              onChange={setDraft}
-              min={0}
-              max={100}
-              size="large"
-              disabled={busy}
-            />
-            <AppText variant="caption" color="textTertiary" style={styles.center} tabular>
-              최소 {ex.min_count}회 · 목표 {ex.target_count}회
-            </AppText>
-            <Button label={`${next}세트 저장`} loading={busy} onPress={save} size="large" />
-          </View>
-        )}
 
         {!closed ? (
           <View style={styles.row}>
@@ -119,9 +94,7 @@ export function ExercisePage({ ex, info, position, busy, onSaveSet, onEditSet, o
           </View>
         ) : (
           next != null &&
-          !resuming && (
-            <Button label={`${next}세트 이어서 하기`} variant="secondary" onPress={() => setResuming(true)} />
-          )
+          !inputOpen && <Button label={`${next}세트 이어서 하기`} variant="secondary" onPress={onResume} />
         )}
       </Card>
 
@@ -159,8 +132,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   sets: { gap: spacing.xs, marginVertical: spacing.xs },
-  input: { gap: spacing.sm, marginTop: spacing.sm },
-  center: { textAlign: 'center' },
   row: { flexDirection: 'row', gap: spacing.sm },
   howtoHeader: { minHeight: minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   howto: { gap: spacing.sm },

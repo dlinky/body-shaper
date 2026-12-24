@@ -12,7 +12,7 @@ type Props = {
   min: number;
   max: number;
   step?: number;
-  /** large: 운동 중 세트 입력 (버튼 64dp, 큰 숫자). 숫자를 누르면 키보드로 입력 */
+  /** large: 운동 중 세트 입력 (버튼 56dp, 큰 숫자). 숫자를 누르면 키보드로 입력 */
   size?: 'large' | 'normal';
   /** 숫자 표시 형식 (normal에서만, 예: 90 → "1:30") */
   format?: (value: number) => string;
@@ -20,7 +20,7 @@ type Props = {
   label?: string;
 };
 
-const LARGE_BUTTON = 64;
+const LARGE_BUTTON = 56;
 
 /** −/+ 버튼으로 숫자를 조절한다 */
 export function Stepper({ value, onChange, min, max, step = 1, size = 'normal', format, disabled, label }: Props) {
@@ -53,7 +53,7 @@ export function Stepper({ value, onChange, min, max, step = 1, size = 'normal', 
   );
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, large && styles.largeRow]}>
       {round('remove', value - step, value > min)}
       {large ? (
         <TextInput
@@ -87,5 +87,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
   button: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   value: { minWidth: 72, textAlign: 'center' },
-  largeValue: { minWidth: 96, textAlign: 'center', paddingVertical: 0 },
+  largeRow: { gap: spacing.sm },
+  largeValue: { minWidth: 72, textAlign: 'center', paddingVertical: 0 },
 });

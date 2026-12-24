@@ -8,8 +8,8 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
   variant?: 'primary' | 'secondary';
   loading?: boolean;
-  /** large: 운동 중 자주 누르는 버튼 (64dp) */
-  size?: 'normal' | 'large';
+  /** large: 운동 중 자주 누르는 버튼 (64dp), small: 좁은 자리에 여러 개 놓는 버튼 (좌우 여백 작음) */
+  size?: 'normal' | 'large' | 'small';
 };
 
 const LARGE = 64;
@@ -24,7 +24,8 @@ export function Button({ label, variant = 'primary', size = 'normal', loading, d
       disabled={inactive}
       style={({ pressed }) => [
         styles.base,
-        size === 'large' && { minHeight: LARGE },
+        size === 'large' && { minHeight: LARGE, paddingHorizontal: spacing.md },
+        size === 'small' && { paddingHorizontal: spacing.md },
         { backgroundColor: primary ? colors.accent : colors.surfaceAlt },
         pressed && { opacity: 0.8 },
         inactive && { opacity: 0.5 },

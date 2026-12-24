@@ -8,7 +8,7 @@ import { spacing } from '@/theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 
-/** 휴식 중에만 화면 아래에 보인다 */
+/** 휴식 중에만 화면 아래에 보인다. 세트 입력 자리를 덜 차지하도록 두 줄로 줄였다 */
 export function RestBar() {
   const { timer } = useRestTimer();
   return timer ? <Countdown timer={timer} /> : null;
@@ -26,28 +26,21 @@ function Countdown({ timer }: { timer: RestTimer }) {
   const left = remainingSeconds(timer.endAt, now);
   return (
     <View style={styles.root}>
-      <View style={styles.top}>
-        <View>
-          <AppText variant="caption" color="textSecondary">
-            휴식
-          </AppText>
-          <AppText variant="headline" tabular accessibilityLiveRegion="polite">
-            {formatSeconds(left)}
-          </AppText>
-        </View>
-        <AppText variant="caption" color="textSecondary" style={styles.next} numberOfLines={2}>
-          다음: {timer.nextLabel}
+      <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+        휴식 · 다음: {timer.nextLabel}
+      </AppText>
+      <View style={styles.row}>
+        <AppText variant="headline" tabular style={styles.time} accessibilityLiveRegion="polite">
+          {formatSeconds(left)}
         </AppText>
-      </View>
-      <View style={styles.buttons}>
         <View style={styles.flex}>
-          <Button label={`−${REST_STEP}초`} variant="secondary" onPress={() => adjust(-REST_STEP)} />
+          <Button label={`−${REST_STEP}초`} size="small" variant="secondary" onPress={() => adjust(-REST_STEP)} />
         </View>
         <View style={styles.flex}>
-          <Button label={`+${REST_STEP}초`} variant="secondary" onPress={() => adjust(REST_STEP)} />
+          <Button label={`+${REST_STEP}초`} size="small" variant="secondary" onPress={() => adjust(REST_STEP)} />
         </View>
         <View style={styles.flex}>
-          <Button label="휴식 끝" variant="secondary" onPress={skip} />
+          <Button label="휴식 끝" size="small" variant="secondary" onPress={skip} />
         </View>
       </View>
       {notificationsAllowed === false && (
@@ -60,9 +53,8 @@ function Countdown({ timer }: { timer: RestTimer }) {
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.sm },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  next: { flex: 1, textAlign: 'right' },
-  buttons: { flexDirection: 'row', gap: spacing.sm },
+  root: { gap: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  time: { minWidth: 76 },
   flex: { flex: 1 },
 });

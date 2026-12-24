@@ -23,14 +23,18 @@ import { ExercisePage } from '@/components/ExercisePage';
 import { RestBar } from '@/components/RestBar';
 import { Screen } from '@/components/Screen';
 import { SetRow } from '@/components/SetRow';
+import { Stepper } from '@/components/Stepper';
 import {
   DONE_WITHOUT_SETS_MESSAGE,
   exerciseSummary,
   finishConfirmMessage,
+  formatSeconds,
   initialIndex,
   isClosed,
   nextOpenIndex,
+  nextSetNo,
   openNames,
+  remainingSeconds,
   setTone,
   skipWithSetsMessage,
 } from '@/features/workout/logic';
@@ -117,6 +121,10 @@ function DayView({ day, infos, onDateChange }: DayProps) {
   const [index, setIndex] = useState(() => initialIndex(day.exercises));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [width, setWidth] = useState(0);
+  /** 입력 중인 다음 세트 횟수 ("종목-세트" → 횟수). 없으면 목표 횟수 */
+  const [drafts, setDrafts] = useState<Record<string, number>>({});
+  /** 끝낸 뒤 세트를 더 하는 종목 */
+  const [resuming, setResuming] = useState<number[]>([]);
   const listRef = useRef<FlatList<WorkoutExercise>>(null);
 
   const busy = command.isPending;
@@ -224,6 +232,29 @@ function DayView({ day, infos, onDateChange }: DayProps) {
     });
   }
 
+  // 화면 아래 고정 입력: 지금 보는 종목의 다음 세트
+  const current = mode === 'active' ? day.exercises[index] : undefined;
+  const currentNext = current ? nextSetNo(current) : null;
+  const inputOpenFor = (ex: WorkoutExercise) =>
+    nextSetNo(ex) != null && (!isClosed(ex.status) || resuming.includes(ex.exercise_id));
+  const showInput = current != null && currentNext != null && inputOpenFor(current);
+  const draftKey = current ? `${current.exercise_id}-${currentNext}` : '';
+  const draft = current ? (drafts[draftKey] ?? current.target_count) : 0;
+
+  function onSavePress() {
+    if (!current || currentNext == null) return;
+    const ex = current;
+    const setNo = currentNext;
+    const count = draft;
+    const save = async () => {
+      if (await saveSet(ex, setNo, count)) setResuming((ids) => ids.filter((id) => id !== ex.exercise_id));
+    };
+    // 휴식 중에 누르면 실수인지 묻는다
+    const left = timer && timer.date === date ? remainingSeconds(timer.endAt, Date.now()) : 0;
+    if (left > 0) confirm(`휴식이 ${formatSeconds(left)} 남았습니다. 지금 저장할까요?`, '저장', save);
+    else save();
+  }
+
   const editingEx = editing && day.exercises.find((e) => e.exercise_id === editing.exerciseId);
   const editingSet = editing && editingEx?.sets.find((s) => s.set_no === editing.setNo);
 
@@ -243,18 +274,48 @@ function DayView({ day, infos, onDateChange }: DayProps) {
         </AppText>
       )}
       <RestBar />
-      {showFinish && (
-        <Button
-          label="운동 마치기"
-          variant={day.exercises.every((e) => isClosed(e.status)) ? 'primary' : 'secondary'}
-          loading={busy && command.variables?.type === 'finish'}
-          disabled={busy}
-          onPress={onFinish}
-        />
+      {showInput && current && (
+        <View style={styles.inputRow}>
+          <Stepper
+            label={`${currentNext}세트 횟수`}
+            value={draft}
+            onChange={(n) => setDrafts((d) => ({ ...d, [draftKey]: n }))}
+            min={0}
+            max={100}
+            size="large"
+            disabled={busy}
+          />
+          <View style={styles.flex}>
+            <Button
+              label={`${currentNext}세트 저장`}
+              size="large"
+              loading={busy && command.variables?.type === 'saveSet'}
+              disabled={busy}
+              onPress={onSavePress}
+            />
+          </View>
+        </View>
+      )}
+      {(showInput || showFinish) && (
+        <View style={styles.bottomRow}>
+          <AppText variant="caption" color="textTertiary" tabular style={styles.flex}>
+            {showInput && current ? `${current.name} · 최소 ${current.min_count}회 · 목표 ${current.target_count}회` : ''}
+          </AppText>
+          {showFinish && (
+            <Button
+              label="운동 마치기"
+              size="small"
+              variant={day.exercises.every((e) => isClosed(e.status)) ? 'primary' : 'secondary'}
+              loading={busy && command.variables?.type === 'finish'}
+              disabled={busy}
+              onPress={onFinish}
+            />
+          )}
+        </View>
       )}
     </>
   );
-  const hasFooter = message != null || timer != null || showFinish;
+  const hasFooter = message != null || timer != null || showInput || showFinish;
 
   return (
     <Screen title={TITLE} header={header} footer={hasFooter ? footer : undefined}>
@@ -344,7 +405,8 @@ function DayView({ day, infos, onDateChange }: DayProps) {
                       info={infos?.find((info) => info.id === item.exercise_id)}
                       position={`${i + 1} / ${day.exercises.length}`}
                       busy={busy}
-                      onSaveSet={(setNo, count) => saveSet(item, setNo, count)}
+                      inputOpen={inputOpenFor(item)}
+                      onResume={() => setResuming((ids) => [...ids, item.exercise_id])}
                       onEditSet={(setNo) => setEditing({ exerciseId: item.exercise_id, setNo })}
                       onDone={() => onDone(item)}
                       onSkip={() => onSkip(item)}
@@ -384,4 +446,6 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });
