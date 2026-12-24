@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# 릴리스 APK (scripts/release.ps1)
+/dist

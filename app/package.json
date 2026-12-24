@@ -45,7 +45,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "phone": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/phone.ps1"
+    "phone": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/phone.ps1",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1"
   },
   "private": true,
   "jest": {

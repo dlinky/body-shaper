@@ -12,6 +12,7 @@
     ],
     "android": {
       "package": "com.example.bodyshaper",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -73,6 +74,7 @@
       ],
       "./plugins/with-cmake-version",
       "./plugins/with-dev-variant",
+      "./plugins/with-release-signing",
       "@react-native-community/datetimepicker",
       "expo-notifications"
     ],
