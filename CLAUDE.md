@@ -47,11 +47,12 @@ app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처�
   scripts/android.ps1   JDK 17로 빌드해서 기기에 설치 (npm run android)
   scripts/phone.ps1     휴대폰 무선 adb 연결(Tailscale) + Metro reverse (npm run phone)
   src/app/              화면: (tabs)/index·body·workout, settings
-  src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts, body.ts(체형기록 훅)
-  src/api/workout.ts    운동기록 훅(그날 운동, 운동 정보, 변경 요청)
-  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard, DateBar, FieldRow, NumberField, TimeField, TriStateField, Stepper, CountDialog, RestBar, ExercisePage, ActionRow, ResultView
+  src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts, body.ts(체형기록 훅, 전체 조회), goal.ts(목표치)
+  src/api/workout.ts    운동기록 훅(그날 운동, 최근 운동 날, 운동 정보, 변경 요청)
+  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard, DateBar, FieldRow, NumberField, TimeField, TriStateField, Stepper, CountDialog, RestBar, ExercisePage, ActionRow, ResultView, LineChart(react-native-svg), Segmented, ProgressBar
   src/features/body/    체형기록 항목 정의(fields.ts), 폼 변환/검사(form.ts) + 테스트
   src/features/workout/ 화면 계산(logic.ts), 승급/감량 문구(actions.ts), 결과 화면(result.ts) + 테스트, 휴식 타이머(rest-timer.tsx, 알림 예약), 기본 휴식 시간(rest-settings.ts)
+  src/features/dashboard/ 오늘 할 일(today.ts), 차트 계산(chart.ts), 목표 진행(progress.ts) + 테스트
   src/lib/date.ts       날짜 키(YYYY-MM-DD, 기기 시간 기준)와 표시
   src/theme/            디자인 토큰 (색, 글자, 간격)
 docs/
@@ -124,11 +125,17 @@ docs/
   - 무게 버튼은 그 그룹의 모든 종목이 끝난 뒤에만 나온다. 종목 기록은 시작할 때 무게를 복사하므로 그룹 중간에 무게를 바꾸지 않는다. 끝난 종목에 min 미달이 있으면 그룹이 끝날 때까지 단계 버튼도 없다.
   - 버튼은 가장 최근 운동 날(진행 중이든 마쳤든)에만 실행할 수 있다.
   - 마친 날 화면은 W/L 그룹별로 무게, 종목 카드(목표×세트-단계, 세트 횟수, 다음 운동 결과)만 보여준다. 건너뛴 종목은 숨긴다.
+- **대시보드 규칙(R8, 2026-12-24):** 자세한 내용은 `docs/재개발/R8-대시보드.md`.
+  - 카드 순서는 오늘 할 일(아침/저녁 채운 수, 운동 상태) → 차트 → 목표 진행 → 운동 상태 → 서버 상태다. 줄을 누르면 그 탭으로 간다.
+  - 체형기록은 `GET /api/body-records`로 전체를 한 번 불러오고 기간과 진행도는 앱에서 계산한다. 오늘 운동 상태는 `GET /api/workouts/latest`로 판단한다. 저장과 운동 변경 요청이 이 캐시를 갱신한다.
+  - 차트는 직접 만든 `LineChart`(react-native-svg)다. 기간은 2주/1달/3달/전체(기본 1달). 기간이 정해지면 오늘까지 그 일수, 전체는 첫 기록부터다. 세로축은 값과 목표선을 담는 정수 범위다. 목표선 값이 같으면 하나로 합친다.
+  - 진행률 = (시작 − 최근) ÷ (시작 − 목표), 0% 미만은 0%, 막대는 도전까지. 시작과 목표가 같으면 "유지 목표"로 보여준다.
+  - 서버 상태 카드의 "다시 시도"는 실패한 요청도 다시 불러온다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. R6(운동기록 화면) 완료(2026-12-24): 휴대폰에서 4종목 기록, 운동 마치기, 화면 꺼짐 상태의 휴식 알림을 확인했다. R7(승급/감량 버튼) 완료(2026-12-24): 종목이 끝날 때 묻는 확인창과 마친 날 결과 화면을 에뮬레이터와 휴대폰에서 확인했다. 다음은 R8(대시보드)이다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. R6(운동기록 화면) 완료(2026-12-24): 휴대폰에서 4종목 기록, 운동 마치기, 화면 꺼짐 상태의 휴식 알림을 확인했다. R7(승급/감량 버튼) 완료(2026-12-24): 종목이 끝날 때 묻는 확인창과 마친 날 결과 화면을 에뮬레이터와 휴대폰에서 확인했다. R8(대시보드) 완료(2026-12-24): 오늘 할 일, 차트와 목표선, 목표 진행, 운동 상태를 에뮬레이터와 휴대폰(커버 화면 포함)에서 확인했다. 다음은 R9(미니PC 배포, APK 설치)다.
 
 ## 작업 규칙
 
