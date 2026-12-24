@@ -194,8 +194,9 @@
 | GET | `/api/body-records/{date}` | 그날 체형기록. 없으면 404 | R2 |
 | PUT | `/api/body-records/{date}` | 그날 체형기록 저장 (덮어쓰기). 본문은 body_record 필드(reg_dt 제외), 응답은 저장된 기록 | R2 |
 | GET | `/api/goals` | 목표치 (init, min, goal, challenge 순서) | R2 |
-| GET | `/api/body-records?from=&to=` | 기간 조회 (차트) | R8 |
+| GET | `/api/body-records?from=&to=` | 기간의 체형기록 목록(날짜순). `from`, `to`는 생략할 수 있다(처음부터/끝까지). `from`이 `to`보다 뒤면 400 | R8 |
 | GET | `/api/exercises` | 운동 정보 + 종목 상태 + 그룹별 현재 무게 | R5 |
+| GET | `/api/workouts/latest` | 가장 최근 운동 날 `{reg_dt, finished_at}`(마치기 전이면 `finished_at`은 null). 운동 기록이 없으면 404 | R8 |
 | GET | `/api/workouts/{date}` | 그날 종목 기록, 세트, 마침 여부, 승급/감량 버튼 목록(진행 중에도 나옴, R7) | R5 |
 | PUT | `/api/workouts/{date}/exercises/{id}/sets/{setNo}` | 세트 저장 | R5 |
 | DELETE | `/api/workouts/{date}/exercises/{id}/sets/{setNo}` | 마지막 세트 삭제 (마치기 전만) | R5 |

@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +65,25 @@ class WorkoutControllerTest {
                 .andExpect(jsonPath("$.exercises[0].sets[1].set_no").value(2))
                 .andExpect(jsonPath("$.actions[0].action").value("STAGE2_ENTER"))
                 .andExpect(jsonPath("$.actions[0].detail").value("1→2단계"));
+    }
+
+    @Test
+    void 최근_운동_날을_응답한다() throws Exception {
+        given(service.latest()).willReturn(Optional.of(new LatestWorkoutDto(DAY, null)));
+
+        mvc.perform(get("/api/workouts/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reg_dt").value("2026-12-23"))
+                .andExpect(jsonPath("$.finished_at").isEmpty());
+    }
+
+    @Test
+    void 운동_기록이_없으면_latest는_404() throws Exception {
+        given(service.latest()).willReturn(Optional.empty());
+
+        mvc.perform(get("/api/workouts/latest"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test

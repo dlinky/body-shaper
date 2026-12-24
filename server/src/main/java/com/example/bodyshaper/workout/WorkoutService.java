@@ -53,6 +53,12 @@ public class WorkoutService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<LatestWorkoutDto> latest() {
+        return dayRepository.findTopByOrderByRegDtDesc()
+                .map(d -> new LatestWorkoutDto(d.getRegDt(), d.getFinishedAt()));
+    }
+
+    @Transactional(readOnly = true)
     public WorkoutDayDto day(LocalDate date) {
         return buildDay(date);
     }

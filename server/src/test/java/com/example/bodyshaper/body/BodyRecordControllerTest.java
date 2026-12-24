@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,48 @@ class BodyRecordControllerTest {
                 .andExpect(jsonPath("$.protein").value(120))
                 .andExpect(jsonPath("$.aerobic").value(true))
                 .andExpect(jsonPath("$.snack").isEmpty());
+    }
+
+    @Test
+    void 기간_조회는_날짜순_목록을_돌려준다() throws Exception {
+        LocalDate from = LocalDate.of(2026, 12, 1);
+        given(service.findRange(from, DAY)).willReturn(List.of(
+                new BodyRecordDto(from, null, new BigDecimal("87.40"), null, null,
+                        null, null, null, null, null, null, null, null),
+                new BodyRecordDto(DAY, null, new BigDecimal("86.40"), null, null,
+                        null, null, null, null, null, null, null, null)));
+
+        mvc.perform(get("/api/body-records").param("from", "2026-12-01").param("to", "2026-12-21"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].reg_dt").value("2026-12-01"))
+                .andExpect(jsonPath("$[1].weight").value(86.4));
+    }
+
+    @Test
+    void 기간을_생략하면_null로_전체를_조회한다() throws Exception {
+        given(service.findRange(null, null)).willReturn(List.of());
+
+        mvc.perform(get("/api/body-records"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(service).findRange(null, null);
+    }
+
+    @Test
+    void from이_to보다_뒤면_400() throws Exception {
+        mvc.perform(get("/api/body-records").param("from", "2026-12-22").param("to", "2026-12-21"))
+                .andExpect(status().isBadRequest());
+
+        verify(service, never()).findRange(any(), any());
+    }
+
+    @Test
+    void 기간_날짜_형식이_틀리면_400() throws Exception {
+        mvc.perform(get("/api/body-records").param("from", "12월"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("from")));
     }
 
     @Test
