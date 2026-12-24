@@ -80,11 +80,22 @@ export function scaleY(value: number, range: { min: number; max: number }, box: 
   return box.top + ((range.max - value) / (range.max - range.min)) * box.height;
 }
 
-/** 이름표가 겹치지 않게 y를 벌린다. 입력 순서대로 돌려준다 */
+/**
+ * 이름표가 겹치지 않게 y를 벌린다. 붙어 있는 이름표 묶음은 원래 위치들의 가운데에 오도록 함께 옮긴다.
+ * 입력 순서대로 돌려준다.
+ */
 export function spreadLabels(ys: number[], gap: number): number[] {
-  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  const order = ys.map((y, i) => ({ y, orig: y, i })).sort((a, b) => a.y - b.y);
   for (let k = 1; k < order.length; k++) {
     if (order[k].y - order[k - 1].y < gap) order[k].y = order[k - 1].y + gap;
+  }
+  let first = 0;
+  for (let k = 1; k <= order.length; k++) {
+    if (k < order.length && order[k].y - order[k - 1].y <= gap) continue;
+    const group = order.slice(first, k);
+    const shift = group.reduce((sum, o) => sum + (o.y - o.orig), 0) / group.length;
+    for (const o of group) o.y -= shift;
+    first = k;
   }
   const out = [...ys];
   for (const { y, i } of order) out[i] = y;

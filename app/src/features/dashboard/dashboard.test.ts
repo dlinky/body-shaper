@@ -111,9 +111,11 @@ describe('차트', () => {
     expect(scaleY(83, { min: 83, max: 87 }, box)).toBe(50);
   });
 
-  it('이름표는 겹치지 않게 아래로 민다', () => {
-    expect(spreadLabels([10, 40, 15], 16)).toEqual([10, 42, 26]);
+  it('이름표는 겹치지 않게 벌리고, 묶음은 원래 위치의 가운데에 둔다', () => {
+    // 10, 15, 20 → 10, 26, 42 로 벌린 뒤 평균 이동(11)만큼 올린다
+    expect(spreadLabels([20, 10, 15], 16)).toEqual([31, -1, 15]);
     expect(spreadLabels([0, 100], 16)).toEqual([0, 100]);
+    expect(spreadLabels([0, 5, 100], 16)).toEqual([-5.5, 10.5, 100]);
   });
 });
 
