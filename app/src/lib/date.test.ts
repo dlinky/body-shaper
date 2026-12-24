@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { addDays, formatDateLabel, fromDateKey, toDateKey, todayKey } from './date';
+import { addDays, formatDateLabel, formatMonthDay, fromDateKey, toDateKey, todayKey } from './date';
 
 describe('date', () => {
   it('기기 시간대 기준 yyyy-MM-dd (새벽에도 UTC로 밀리지 않음)', () => {
@@ -21,5 +21,6 @@ describe('date', () => {
     const now = new Date(2026, 11, 22);
     expect(formatDateLabel('2026-12-22', now)).toBe('12월 22일 (화)');
     expect(formatDateLabel('2025-12-22', now)).toBe('2025년 12월 22일 (월)');
+    expect(formatMonthDay('2026-01-05')).toBe('1월 5일');
   });
 });

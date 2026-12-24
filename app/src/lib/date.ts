@@ -25,6 +25,12 @@ export function addDays(key: DateKey, days: number): DateKey {
   return toDateKey(d);
 }
 
+/** "12월 22일" (확인 문구용) */
+export function formatMonthDay(key: DateKey): string {
+  const [, m, d] = key.split('-').map(Number);
+  return `${m}월 ${d}일`;
+}
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** "12월 22일 (화)". 올해가 아니면 앞에 연도를 붙인다. */

@@ -8,9 +8,13 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
   variant?: 'primary' | 'secondary';
   loading?: boolean;
+  /** large: 운동 중 자주 누르는 버튼 (64dp) */
+  size?: 'normal' | 'large';
 };
 
-export function Button({ label, variant = 'primary', loading, disabled, ...rest }: Props) {
+const LARGE = 64;
+
+export function Button({ label, variant = 'primary', size = 'normal', loading, disabled, ...rest }: Props) {
   const colors = useColors();
   const primary = variant === 'primary';
   const inactive = disabled || loading;
@@ -20,6 +24,7 @@ export function Button({ label, variant = 'primary', loading, disabled, ...rest 
       disabled={inactive}
       style={({ pressed }) => [
         styles.base,
+        size === 'large' && { minHeight: LARGE },
         { backgroundColor: primary ? colors.accent : colors.surfaceAlt },
         pressed && { opacity: 0.8 },
         inactive && { opacity: 0.5 },

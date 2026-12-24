@@ -75,7 +75,7 @@ export default function SettingsScreen() {
           format={formatSeconds}
         />
         <AppText variant="caption" color="textSecondary">
-          세트를 저장하면 이 시간만큼 휴식 타이머가 돈다. 바꾸면 바로 저장되고 다음 휴식부터 적용된다.
+          세트를 저장하면 이 시간만큼 휴식합니다. 바꾸면 다음 휴식부터 적용됩니다.
         </AppText>
       </Card>
     </ScrollView>

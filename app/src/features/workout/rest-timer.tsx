@@ -38,14 +38,16 @@ export type RestTimer = {
   notificationId: string | null;
 };
 
-/** 휴식이 끝났거나 건너뛴 기록. 화면이 보고 다음 종목으로 넘길지 정한다 */
-export type RestEnded = Pick<RestTimer, 'afterLastSet' | 'date' | 'exerciseId'> & { at: number };
+/** 휴식이 끝났거나 건너뜀. 화면이 받아서 다음 종목으로 넘길지 정한다 */
+export type RestEnded = Pick<RestTimer, 'afterLastSet' | 'date' | 'exerciseId'>;
+type EndListener = (ended: RestEnded) => void;
 
 type StartInput = Pick<RestTimer, 'nextLabel' | 'afterLastSet' | 'date' | 'exerciseId'>;
 
 type RestTimerValue = {
   timer: RestTimer | null;
-  ended: RestEnded | null;
+  /** 휴식이 끝나거나 건너뛸 때 불린다. 해제 함수를 돌려준다 */
+  onEnd: (listener: EndListener) => () => void;
   defaultSeconds: number;
   setDefaultSeconds: (seconds: number) => Promise<void>;
   /** 알림 권한. 확인 전이면 null */
@@ -56,6 +58,10 @@ type RestTimerValue = {
   adjust: (deltaSeconds: number) => Promise<void>;
   /** 건너뛰기 */
   skip: () => Promise<void>;
+  /** 끝 알림 없이 조용히 없앤다 (휴식을 시작한 세트를 지웠을 때) */
+  clear: () => Promise<void>;
+  /** 남은 시간은 그대로 두고 다음 할 일만 바꾼다 (휴식 중에 종목을 끝냈을 때) */
+  retarget: (nextLabel: string) => Promise<void>;
 };
 
 const RestTimerContext = createContext<RestTimerValue | null>(null);
@@ -82,11 +88,11 @@ async function cancel(id: string | null) {
 
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [timer, setTimer] = useState<RestTimer | null>(null);
-  const [ended, setEnded] = useState<RestEnded | null>(null);
   const [defaultSeconds, setDefault] = useState(REST_DEFAULT);
   const [notificationsAllowed, setAllowed] = useState<boolean | null>(null);
   const timerRef = useRef<RestTimer | null>(null);
   const notificationsAllowedRef = useRef<boolean | null>(null);
+  const listenersRef = useRef(new Set<EndListener>());
 
   useEffect(() => {
     notificationsAllowedRef.current = notificationsAllowed;
@@ -103,8 +109,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: '휴식 타이머',
-      importance: AndroidImportance.HIGH,
-      sound: 'default',
+      importance: AndroidImportance.HIGH, // sound를 비우면 기본 알림음 (값은 내장 사운드 파일 이름만 받음)
       vibrationPattern: [0, 400, 200, 400],
     }).catch(() => undefined);
     loadRestSeconds().then(setDefault).catch(() => undefined);
@@ -128,7 +133,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       if (byUser) cancel(current.notificationId);
       else if (!notificationsAllowedRef.current) Vibration.vibrate([0, 400, 200, 400]);
       update(null);
-      setEnded({ afterLastSet: current.afterLastSet, date: current.date, exerciseId: current.exerciseId, at: Date.now() });
+      const ended = { afterLastSet: current.afterLastSet, date: current.date, exerciseId: current.exerciseId };
+      listenersRef.current.forEach((listener) => listener(ended));
     },
     [update],
   );
@@ -176,6 +182,30 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
 
   const skip = useCallback(async () => finish(true), [finish]);
 
+  const retarget = useCallback(
+    async (nextLabel: string) => {
+      const current = timerRef.current;
+      if (!current) return;
+      await cancel(current.notificationId);
+      const notificationId = await schedule(current.endAt, nextLabel);
+      // 이미 다음 종목으로 넘겼으므로 끝날 때 다시 넘기지 않는다
+      update({ ...current, nextLabel, afterLastSet: false, notificationId });
+    },
+    [update],
+  );
+
+  const clear = useCallback(async () => {
+    await cancel(timerRef.current?.notificationId ?? null);
+    update(null);
+  }, [update]);
+
+  const onEnd = useCallback((listener: EndListener) => {
+    listenersRef.current.add(listener);
+    return () => {
+      listenersRef.current.delete(listener);
+    };
+  }, []);
+
   const setDefaultSeconds = useCallback(async (seconds: number) => {
     setDefault(clampRest(seconds));
     setDefault(await saveRestSeconds(seconds));
@@ -190,7 +220,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     <RestTimerContext
       value={{
         timer,
-        ended,
+        onEnd,
         defaultSeconds,
         setDefaultSeconds,
         notificationsAllowed,
@@ -198,6 +228,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
         start,
         adjust,
         skip,
+        retarget,
+        clear,
       }}>
       {children}
     </RestTimerContext>
