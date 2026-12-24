@@ -48,8 +48,10 @@ app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처�
   scripts/phone.ps1     휴대폰 무선 adb 연결(Tailscale) + Metro reverse (npm run phone)
   src/app/              화면: (tabs)/index·body·workout, settings
   src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts, body.ts(체형기록 훅)
-  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard, DateBar, FieldRow, NumberField, TimeField, TriStateField
+  src/api/workout.ts    운동기록 훅(그날 운동, 운동 정보, 변경 요청)
+  src/components/       AppText, Screen, Card, Button, IconButton, TextField, ServerStatusCard, DateBar, FieldRow, NumberField, TimeField, TriStateField, Stepper, SetRow, CountDialog, RestBar, ExercisePage
   src/features/body/    체형기록 항목 정의(fields.ts), 폼 변환/검사(form.ts) + 테스트
+  src/features/workout/ 화면 계산(logic.ts) + 테스트, 휴식 타이머(rest-timer.tsx, 알림 예약), 기본 휴식 시간(rest-settings.ts)
   src/lib/date.ts       날짜 키(YYYY-MM-DD, 기기 시간 기준)와 표시
   src/theme/            디자인 토큰 (색, 글자, 간격)
 docs/
@@ -111,12 +113,17 @@ docs/
   - 지금 상태에서 할 수 없는 요청은 409(`ConflictException`). 변경 요청은 모두 그날 화면 전체를 돌려준다.
   - status/action 컬럼은 Entity에서 문자열로 둔다(enum 매핑이 validate와 안 맞을 수 있음).
   - 앱은 "'건너뛰기'를 눌러 주세요"처럼 버튼을 누르게 하지 않고 "넘어갈까요?"로 묻고 대신 처리한다. 남은 종목 정리는 `finish?close_open=true`(세트 있으면 완료, 없으면 건너뛰기). 전날을 안 마친 채 새 날을 시작하면 전날을 정리해서 마치고 **전날 결과 화면을 먼저** 보여준다(`unfinished_date`).
-- 휴식 타이머는 기본 90초이고 앱에서 조절한다.
+- **운동기록 화면 규칙(R6, 2026-12-24):** 자세한 내용은 `docs/재개발/R6-운동기록-화면.md`.
+  - 종목은 가로 스와이프 페이지다. 페이지에는 종목 이름·자극 부위·순서, 저장한 세트 칸(눌러서 수정), 동작 설명만 보인다. 정보는 운동 중에 필요한 것만 보여준다.
+  - 세트 입력(횟수 −/+, 'N/M 세트 완료')은 화면 아래 고정 영역에 둬서 화면 비율과 상관없이 보이게 한다. '운동 마치기'는 오른쪽 아래 작은 버튼이다.
+  - '종목 완료'/'건너뛰기' 버튼은 없다. 남은 종목은 '운동 마치기'의 넘어가기 확인으로 정리한다.
+  - 휴식 타이머는 세트를 저장하면 시작한다. 끝 시각을 기기에 저장하고, 화면이 꺼져도 알림(`alarmClock`, 소리·진동)으로 알린다. 휴식 중에 저장하면 남은 시간을 보여주고 묻는다. 운동기록 탭에서는 화면이 꺼지지 않는다.
+- 휴식 타이머는 기본 90초이고 설정 화면에서 조절한다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. 다음은 R6(운동기록 화면)다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. R6(운동기록 화면) 완료(2026-12-24): 휴대폰에서 4종목 기록, 운동 마치기, 화면 꺼짐 상태의 휴식 알림을 확인했다. 다음은 R7(승급/강등 버튼)이다.
 
 ## 작업 규칙
 
