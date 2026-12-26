@@ -1,195 +1,224 @@
 # 미니PC 배포 가이드
 
-미니PC(Windows)에서 Body-Shaper를 실행하고, 휴대폰에서 Tailscale로 접속하기까지 해야 할 일을 정리했다. 위에서부터 순서대로 하고, 각 단계의 "확인"이 되면 다음으로 넘어간다.
+미니PC(Windows 11)에서 BodyShaper 서버(`server/`)를 실행하고, 휴대폰에서 Tailscale로 접속하기까지 할 일을 정리했다. 처음 설치는 위에서부터 순서대로 하고, 이미 배포한 뒤에는 "업데이트" 절만 보면 된다.
+
+R9(2026-12-25)에 재개발 서버 기준으로 고쳤다. 1차 웹 버전의 배포 기록은 git 태그 `v1-web`의 같은 파일에 있다.
 
 ## 전체 구조
 
 ```
-휴대폰 (Tailscale 켬)
-   │  http://body.<도메인>:8080   ← Cloudflare DNS가 미니PC의 Tailscale IP(100.x.y.z)를 알려줌
+휴대폰 (Tailscale 켬, 릴리스 앱 "BodyShaper")
+   │  http://body.<도메인>:8080   ← Cloudflare DNS가 미니PC의 Tailscale IP(A: 100.x.y.z, AAAA: fd7a:…)를 알려줌
    ▼
 Tailscale (암호화된 가상 사설망, 내 기기만 접속 가능)
    ▼
 미니PC: java -jar (포트 8080) ──localhost──▶ MySQL (포트 3306, 외부에 열지 않음)
+
+개발 PC ──SSH (Tailscale로만)──▶ 미니PC   ← 배포와 업데이트
 ```
 
 - 공유기 포트포워딩은 하지 않는다. 인터넷 쪽에서 보면 열린 포트가 없다.
 - 앱에 로그인이 없으므로 "내 기기만 접속 가능"은 Tailscale이 보장한다.
 
-## 배포 방식: 미니PC에서 clone하고 직접 빌드한다
+## 미니PC의 파일 위치
 
-jar를 옮기지 않고, 미니PC에서 저장소를 clone해서 `gradlew bootJar`로 빌드한다. 나중에 코드를 고쳤을 때 `git pull`과 빌드만 하면 돼서 업데이트가 편하다.
+| 위치 | 내용 |
+| --- | --- |
+| `C:\dev\servers\BodyShaper` | 저장소 clone. 다른 서버도 `C:\dev\servers\` 아래에 둔다 |
+| `C:\dev\servers\BodyShaper\run-server.bat` | 실행용 `.bat` (미니PC 전용, gitignore 대상) |
+| `C:\dev\servers\BodyShaper\server\.env` | `DB_PASSWORD=...` (gitignore 대상, clone해도 없다) |
+| `C:\dev\servers\BodyShaper\server\app.log` | 서버 출력 (실행할 때마다 덮어씀) |
+| `C:\dev\servers\backups\` | `mysqldump` 백업 |
+| `C:\dev\tools\jdk-25…` | Java 25 (JDK) |
+| `C:\ProgramData\ssh\` | OpenSSH 서버 설정과 관리자용 공개키 |
 
-| 준비물 | 얻는 방법 | 비고 |
+**서버는 `server/` 폴더에서 실행해야 한다.** `.env`를 "현재 폴더" 기준으로 찾기 때문이다(`optional:file:.env`).
+
+---
+
+## 1. 처음 한 번: 미니PC 준비
+
+### 1) JDK 25, Git, MySQL
+
+- 미니PC에서 빌드하므로 JRE가 아니라 **JDK 25**가 필요하다. `build.gradle`의 toolchain이 25이고, Gradle은 설치된 JDK에서 25를 찾는다. 빌드할 때 `JAVA_HOME`을 JDK 25로 잡으면 확실하다.
+- 낮은 버전의 `java`로 jar를 실행하면 `UnsupportedClassVersionError`가 난다. `.bat`에서는 `java.exe` 전체 경로를 쓴다.
+- Gradle은 설치하지 않는다. `gradlew`가 처음 실행될 때 내려받는다.
+- MySQL은 Windows 서비스로 설치하고 자동 시작으로 둔다. 설치 프로그램이 만든 **3306 방화벽 허용 규칙은 지운다**(앱과 DB가 같은 PC라 필요 없다).
+
+### 2) 절전 끄기, Tailscale
+
+- 전원 설정에서 절전 모드 진입을 "안 함"으로 한다.
+- 미니PC와 휴대폰에 Tailscale을 설치하고 같은 계정으로 로그인한다. 관리 화면에서 미니PC의 **키 만료(Key expiry)를 끈다.**
+- **Funnel은 켜지 않는다.**
+
+### 3) SSH 서버 (Claude나 개발 PC에서 원격으로 배포할 때)
+
+1. 설정 > 시스템 > 선택적 기능 > "OpenSSH 서버"를 추가하고, 관리자 PowerShell에서 켠다.
+   ```powershell
+   Start-Service sshd; Set-Service sshd -StartupType Automatic
+   ```
+2. 개발 PC에서 만든 공개키 한 줄을 등록한다. **관리자 계정은 `~/.ssh/authorized_keys`를 읽지 않는다.** `C:\ProgramData\ssh\administrators_authorized_keys`에 넣고 권한을 고친다(관리자 PowerShell). 파일은 ASCII로 저장해야 한다(메모장의 UTF-16이면 인식하지 못한다).
+   ```powershell
+   Set-Content -Encoding ascii C:\ProgramData\ssh\administrators_authorized_keys 'ssh-ed25519 AAAA… 설명'
+   icacls C:\ProgramData\ssh\administrators_authorized_keys /inheritance:r /grant "*S-1-5-32-544:F" /grant "SYSTEM:F"
+   ```
+   `*S-1-5-32-544`는 Administrators 그룹이다. 한글 Windows에서는 그룹 이름이 달라서 SID로 쓴다.
+3. SSH는 Tailscale 대역에서만 받는다(방화벽은 2절 6번).
+4. 키로 접속되는 것을 확인한 뒤 비밀번호 로그인을 끈다. `C:\ProgramData\ssh\sshd_config`에서 아래 두 줄을 `Match` 블록보다 **위에** 둔다(아래에 두면 `Match` 대상에만 적용된다). 그리고 `Restart-Service sshd`.
+   ```
+   PasswordAuthentication no
+   KbdInteractiveAuthentication no
+   ```
+   키보드 대화형 인증이 켜져 있으면 비밀번호 입력이 그쪽으로 계속 된다.
+- 개발 PC의 `~/.ssh/config`에 `Host minipc`(Tailscale IP, 사용자, `IdentityFile`)를 두면 `ssh minipc`로 들어간다.
+- **scp 원격 경로는 `C:/...` 형식으로 쓴다.** `/c/...`는 Git Bash에서만 통하는 표기라서 원격 쪽 OpenSSH가 해석하지 못한다.
+
+---
+
+## 2. 처음 한 번: 서버 설치
+
+### 1) clone과 `.env`
+
+```powershell
+git clone https://github.com/<계정>/body-shaper.git C:\dev\servers\BodyShaper
+```
+
+`server\.env`를 만든다. 내용은 `DB_PASSWORD=<bodyshaper 계정 비밀번호>` 한 줄이다(개발 PC에서 scp로 복사하거나 직접 쓴다).
+
+### 2) DB: 스키마, 시드, 앱 계정 (root)
+
+- `server\db\schema.sql`(테이블 10개, **기존 테이블과 데이터를 지운다**)과 `seed.sql`(운동 정보, 목표치, 무게 단계표, 시작 상태)을 root로 차례로 실행한다. 한글 시드가 깨지지 않게 UTF-8로 넣는다. 관리자가 아니어도 되는 PowerShell에서:
+  ```powershell
+  $bin = 'C:\Program Files\MySQL\MySQL Server <버전>\bin'
+  $db  = 'C:\dev\servers\BodyShaper\server\db'
+  $OutputEncoding = New-Object System.Text.UTF8Encoding $false
+  (Get-Content -Raw -Encoding UTF8 "$db\schema.sql") + "`n" + (Get-Content -Raw -Encoding UTF8 "$db\seed.sql") |
+    & "$bin\mysql.exe" -u root -p --default-character-set=utf8mb4
+  ```
+  - `mysql -e "source ..."`는 미니PC의 MySQL 26.10 클라이언트에서 문법 오류(1064)가 났다. 그래서 파일 내용을 표준 입력으로 넣는다.
+- 앱 전용 계정이 없으면 만든다. `localhost`에서만 접속하고 데이터 읽기/쓰기만 한다.
+  ```sql
+  CREATE USER 'bodyshaper'@'localhost' IDENTIFIED BY '<비밀번호>';
+  GRANT SELECT, INSERT, UPDATE, DELETE ON body_shaper.* TO 'bodyshaper'@'localhost';
+  ```
+  권한이 `body_shaper.*`에 걸려 있으므로 `schema.sql`로 테이블을 다시 만들어도 그대로 쓰인다.
+- **root 비밀번호를 잊었을 때:** 관리자 PowerShell에서 서비스를 멈추고, `ALTER USER 'root'@'localhost' IDENTIFIED BY '<새 비밀번호>';` 한 줄이 든 파일을 `mysqld.exe --defaults-file="<my.ini>" --init-file="<파일>"`로 한 번 띄워 적용한 뒤 끄고, 서비스를 다시 켠다. 비밀번호 파일은 바로 지운다. `my.ini` 경로는 `sc qc <MySQL 서비스 이름>`의 실행 경로에 나온다.
+
+### 3) 빌드
+
+```powershell
+cd C:\dev\servers\BodyShaper\server
+$env:JAVA_HOME = 'C:\dev\tools\jdk-25…'
+.\gradlew.bat bootJar
+```
+
+결과는 `server\build\libs\BodyShaper-0.0.1-SNAPSHOT.jar`다. 테스트는 DB 없이 돌아서 `build`를 써도 되지만, 미니PC에서는 `bootJar`면 충분하다.
+
+### 4) 실행용 `run-server.bat` (저장소 최상위)
+
+```bat
+@echo off
+rem BodyShaper server. Run by task "bodyshaper". Runs in server\ so server\.env is found.
+cd /d "%~dp0server"
+"C:\dev\tools\jdk-25…\bin\java.exe" -jar build\libs\BodyShaper-0.0.1-SNAPSHOT.jar > app.log 2>&1
+```
+
+- `cd /d "%~dp0server"`: `%~dp0`은 이 `.bat`이 있는 폴더다. 어떤 방법으로 실행해도 `server\`에서 실행되어 `.env`를 찾는다. 작업 스케줄러의 현재 폴더는 보통 `C:\Windows\System32`라서 이 줄이 없으면 `.env`를 못 찾고 종료된다.
+- 출력은 `server\app.log`에 남는다. 창 없이 돌기 때문에 에러를 볼 곳은 이 로그뿐이다.
+- `.bat`과 `*.log`는 루트 `.gitignore`에 들어 있다.
+
+### 5) 작업 스케줄러 (작업 이름 `bodyshaper`)
+
+- 동작: `C:\dev\servers\BodyShaper\run-server.bat`
+- 트리거: "시스템 시작 시", **작업 지연 1분**(MySQL보다 먼저 뜨면 `ddl-auto: validate`에서 DB 접속에 실패해 종료된다).
+- **"사용자의 로그온 여부에 관계없이 실행"**을 선택한다. 비밀번호가 있는 계정에서만 되고, 저장할 때 Windows 비밀번호를 묻는다. 그래서 동작 경로를 바꾸는 것도 SSH(`Set-ScheduledTask`)로는 안 되고 작업 스케줄러 화면에서 한다.
+- 설정 탭의 "다음 시간 이상 작업이 실행되면 중지"(기본 3일)를 끈다.
+- **"가장 높은 수준의 권한으로 실행"은 쓰지 않는다.**
+- 켜기: `schtasks /Run /TN bodyshaper`, 끄기: `schtasks /End /TN bodyshaper`.
+
+### 6) 방화벽
+
+8080과 SSH는 Tailscale 대역(IPv4 `100.64.0.0/10`, IPv6 `fd7a:115c:a1e0::/48`)에서만 받는다. **IPv6 대역도 넣어야 한다.** 휴대폰이 모바일 데이터에서는 AAAA 레코드로 IPv6 접속을 한다(7절).
+
+```powershell
+$ts = @('100.64.0.0/10', 'fd7a:115c:a1e0::/48')
+New-NetFirewallRule -Name BodyShaper-8080-Tailscale -DisplayName 'BodyShaper 8080 (Tailscale)' -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress $ts -Profile Any -Action Allow
+Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -RemoteAddress $ts
+```
+
+`java`가 처음 포트를 열 때 Windows가 만든 "OpenJDK Platform binary" 허용 규칙은 원격 주소를 제한할 수 없어서(같은 와이파이의 다른 기기에도 열림) 끈다(`Disable-NetFirewallRule`).
+
+### 7) 도메인 (Cloudflare)
+
+`body.<도메인>`에 레코드를 **두 개** 만든다. 둘 다 프록시 상태는 **DNS only(회색 구름)**다.
+
+| 종류 | 값 | 확인 방법 |
 | --- | --- | --- |
-| 소스 코드 | `git clone` | `Schema.sql`도 여기 들어 있다 |
-| jar | 미니PC에서 `gradlew bootJar` | `build/libs/`에 생긴다 |
-| `.env` | 개발 PC에서 직접 복사 (아래 참고) | DB 비밀번호. gitignore 대상이라 clone해도 없다. 미니PC의 MySQL 비밀번호를 다르게 정했다면 그 값으로 고친다 |
+| A | 미니PC Tailscale IPv4 (`100.x.y.z`) | `tailscale ip -4` |
+| AAAA | 미니PC Tailscale IPv6 (`fd7a:115c:a1e0::…`) | `tailscale ip -6` |
 
-**앱 폴더는 clone한 프로젝트 최상위다.** `.env`도 여기에 두고, 앱도 여기서 실행한다.
+- **AAAA가 없으면 모바일 데이터에서 앱이 접속하지 못한다(R9에서 겪음).** 휴대폰의 모바일 데이터는 IPv6 망이다. 통신사 DNS는 A 레코드만 있는 도메인에 `64:ff9b::…` IPv6 주소를 만들어 준다(DNS64). 앱은 그 주소로 먼저 접속하려 하는데, 그 길은 Tailscale이 아니라 통신사 망이라 닿지 않는다. 그래서 10초 제한에 걸린다. 와이파이(IPv4)에서는 문제가 없어서 놓치기 쉽다.
+- 주황 구름(Proxied)이면 Cloudflare가 대신 접속하려 해서 실패한다.
+- 공개 DNS에 Tailscale IP가 보이지만 tailnet 밖에서는 닿지 않는 주소라서 괜찮다.
+- HTTPS는 없다. Tailscale 구간이 암호화되어 있다.
 
-### `.env` 복사 (scp)
+### 설치 확인
 
-미니PC의 Git Bash에서 개발 PC의 파일을 가져온다. 개발 PC에 OpenSSH 서버(`sshd`)가 켜져 있어야 한다.
+- 개발 PC(Tailscale 켬)에서 `http://body.<도메인>:8080/api/health`가 `{"status":"ok"}`, `/api/goals`가 4줄, `/api/exercises`가 W 8.5 / L 2.5, 1단계다.
+- 휴대폰 릴리스 앱에서 와이파이와 **모바일 데이터** 모두 저장과 불러오기가 된다.
+- 미니PC를 재부팅하고 로그인하지 않은 상태에서도 접속된다.
 
+---
+
+## 3. 업데이트 (코드를 고쳐서 푸시한 뒤)
+
+개발 PC에서 `ssh minipc`로 들어가서 한다.
+
+```powershell
+schtasks /End /TN bodyshaper                 # 켜둔 채로 빌드하면 jar가 사용 중이라 덮어쓰지 못한다
+cd C:\dev\servers\BodyShaper
+git pull
+cd server
+$env:JAVA_HOME = 'C:\dev\tools\jdk-25…'
+.\gradlew.bat bootJar
+schtasks /Run /TN bodyshaper
 ```
-scp <사용자>@<개발PC Tailscale IP>:C:/dev/projects/BodyShaper/.env <미니PC 프로젝트 경로>/.env
-```
 
-- **원격 경로(`:` 뒤)는 Windows 형식(`C:/...`)으로 쓴다.** `/c/dev/...`는 Git Bash에서만 통하는 표기다. 원격 경로는 개발 PC의 OpenSSH 서버가 그대로 받아서 해석하므로 Git Bash의 변환을 받지 못한다. 그래서 "파일을 찾을 수 없다"는 에러가 난다.
-- 로컬 경로(미니PC 쪽)는 Git Bash가 해석하므로 `/c/...` 표기를 써도 된다.
-- 역슬래시(`\`)는 Git Bash에서 이스케이프 문자라서 쓰지 않는다.
-- 복사가 끝나면 개발 PC의 `sshd` 서비스는 꺼둬도 된다(선택).
-- 메모장으로 `DB_PASSWORD=...` 한 줄을 직접 만들어도 된다.
+- **테이블 구조를 바꿨다면** 새 jar를 실행하기 전에 root로 변경 SQL을 적용한다. `ddl-auto: validate`라서 Entity와 테이블이 다르면 서버가 시작하지 않는다. `schema.sql`을 다시 실행하면 데이터가 지워지므로, 실제 기록이 있는 지금은 `ALTER TABLE` 같은 변경 SQL을 따로 만든다. 그 전에 백업한다.
+- `git status`에 `server/.env`, `run-server.bat`, `app.log`가 보이지 않아야 한다(모두 gitignore 대상).
+- 앱(APK) 업데이트는 `app/README.md`의 "릴리스 APK"를 본다.
 
----
+## 실행 중인지 확인하는 방법
 
-## 5-6b. Java와 MySQL 준비
-
-### 1) JDK 25 이상과 Git 설치
-
-- 미니PC에서 빌드하므로 JRE가 아니라 **JDK**가 필요하다(컴파일러가 있어야 한다).
-- `build.gradle`의 toolchain이 25다. `settings.gradle`에 JDK 자동 다운로드 플러그인(foojay resolver)이 없어서, Gradle은 **설치된 JDK 중에서** 25를 찾는다. `JAVA_HOME`을 JDK 25 경로로 잡아두면 확실하다.
-- 17 같은 낮은 버전의 `java`로 jar를 실행하면 `UnsupportedClassVersionError`가 난다(class file version 69 = Java 25). 개발 PC에서 실제로 겪었다.
-- Gradle은 따로 설치하지 않는다. `gradlew`(Gradle wrapper)가 처음 실행될 때 내려받는다(인터넷 필요).
-- **확인:** 새 터미널에서 `java -version`을 입력했을 때 25 이상이 나온다. 다른 버전이 나오면 `where java`로 PATH 순서를 확인한다.
-
-### 2) MySQL 8.0 설치
-
-- 설치할 때 Windows 서비스로 등록하고, 부팅할 때 자동 시작하도록 한다(설치 프로그램의 기본값이다).
-- 설치 프로그램이 방화벽에 3306 허용 규칙을 만들 수 있다. 앱과 DB가 같은 PC에 있으므로 **3306은 외부에 열 필요가 없다.** 설치가 끝나면 방화벽 규칙을 확인하고, 있으면 지운다.
-
-### 3) DB, 테이블, 앱 계정 만들기
-
-- root로 `Schema.sql`을 실행한다(Workbench나 `mysql` CLI).
-- 앱 전용 계정 `bodyshaper`를 만든다. `localhost`에서만 접속하고, `body_shaper` 스키마의 데이터 읽기/쓰기 권한만 준다(CLAUDE.md "DB 계정은 최소 권한으로 쓴다" 결정).
-  - 개발 PC에서 만들었던 방식 그대로 하면 된다. 필요한 권한은 `SELECT, INSERT, UPDATE, DELETE`다.
-  - `Schema.sql`에는 계정 생성이 들어 있지 않다.
-- **확인:** `bodyshaper` 계정으로 로그인해서 `body_shaper`의 테이블 두 개(`body_record`, `exercise_record`)가 보인다.
-
----
-
-## 5-6c. 앱 실행과 Tailscale 접속
-
-### 4) 미니PC에서 빌드하고 실행
-
-- 프로젝트 최상위에서 `gradlew bootJar`로 빌드한다.
-  - **`build`가 아니라 `bootJar`를 쓴다.** `build`는 테스트도 돌리는데, `BodyShaperApplicationTests`(contextLoads)는 앱을 실제로 띄워 보는 테스트라서 DB나 `.env`에 문제가 있으면 빌드까지 실패한다.
-- **프로젝트 최상위에서** `java -jar build/libs/BodyShaper-0.0.1-SNAPSHOT.jar`로 실행한다.
-- **`.env`는 "실행한 위치(현재 폴더)"를 기준으로 찾는다**(`optional:file:.env`). 다른 폴더에서 실행하면 비밀번호를 못 읽어서 DB 접속이 실패한다.
-- **확인:** 미니PC의 브라우저에서 `http://localhost:8080`으로 저장과 불러오기가 된다.
-
-### 5) Tailscale 설치
-
-- 미니PC와 휴대폰에 Tailscale을 설치하고, **같은 계정**으로 로그인한다.
-- Tailscale 관리 화면(admin console)에서 미니PC의 **Tailscale IP**(`100.x.y.z`)를 확인한다.
-- 같은 화면에서 미니PC의 **키 만료(Key expiry)를 끈다.** 켜두면 일정 기간이 지나 미니PC가 tailnet에서 빠지고, 밖에서 접속이 끊긴다.
-- **Funnel은 켜지 않는다.** Funnel은 tailnet 밖의 인터넷에 서비스를 공개하는 기능이다.
-
-### 6) Windows 방화벽에서 8080 허용
-
-- `java`가 처음 포트를 열 때 Windows가 허용할지 묻는 창이 뜰 수 있다. 공용 네트워크는 허용하지 않는다.
-- 직접 규칙을 만들 때는 인바운드 TCP 8080을 허용한다. 원격 주소를 `100.64.0.0/10`(Tailscale 대역)으로 제한하면 Tailscale을 통해서만 접속할 수 있다(선택).
-- **확인:** 휴대폰에서 Tailscale을 켜고 `http://100.x.y.z:8080`으로 접속된다.
-
-### 7) 도메인 연결 (Cloudflare)
-
-- Cloudflare DNS에 A 레코드를 추가한다. 예: `body.<도메인>` → `100.x.y.z`
-- **프록시 상태는 "DNS only"(회색 구름)로 한다.** 주황 구름(Proxied)이면 Cloudflare가 대신 접속하려 하는데, `100.x` 주소에는 닿지 않아서 실패한다.
-- 공개 DNS에 Tailscale IP가 보이지만, tailnet 밖에서는 닿지 않는 주소라서 괜찮다.
-- 도메인으로는 안 되고 IP로는 된다면, 공유기나 DNS의 "DNS 리바인딩 보호"가 공개 도메인이 사설 대역 주소를 가리키는 응답을 막고 있을 수 있다.
-- HTTPS는 없어도 된다. Tailscale 구간이 이미 암호화되어 있다.
-
-### 5-6c 끝났다는 기준
-
-- Tailscale을 켠 휴대폰에서 `http://body.<도메인>:8080`으로 저장과 불러오기가 된다.
-- 와이파이를 끄고 **모바일 데이터로도** 된다.
-
----
-
-## 5-6d. 자동 실행 (선택)
-
-미니PC가 재부팅되면(Windows 업데이트 등) 앱이 저절로 켜지게 한다. MySQL과 Tailscale은 설치할 때 서비스로 등록되므로 jar만 처리하면 된다.
-
-### 8) 절전 끄기
-
-- 전원 설정에서 **절전 모드 진입을 "안 함"**으로 한다. 미니PC가 잠들면 접속이 끊긴다.
-
-### 9) 실행용 `.bat` 만들기
-
-`java -jar`를 작업 스케줄러에 직접 등록하지 않고, `.bat` 파일을 거쳐 실행한다.
-
-- **왜 필요한가:** `.env`는 "실행한 위치(현재 폴더)"를 기준으로 찾는다. 그런데 실행하는 방법마다 현재 폴더가 다르다.
-
-  | 실행 방법 | 현재 폴더 | 결과 |
-  | --- | --- | --- |
-  | cmd를 열고 프로젝트 폴더로 이동한 뒤 실행 | 프로젝트 최상위 | 정상 |
-  | Win+R에 명령어를 바로 입력 | 사용자 홈(`C:\Users\<사용자>`) | `.env`를 못 찾아 부팅 중에 종료됨 |
-  | 작업 스케줄러 ("시작 위치"를 비워둠) | 보통 `C:\Windows\System32` | 같은 이유로 실패 |
-
-- `.bat`을 프로젝트 최상위에 두고, 이렇게 구성한다.
-  1. 첫 줄에서 `cd /d "%~dp0"`으로 이동한다. `%~dp0`은 "이 `.bat` 파일이 있는 폴더"이고, `/d`는 드라이브가 달라도 이동하게 하는 옵션이다. 이렇게 하면 어떤 방법으로 실행해도 항상 프로젝트 최상위에서 실행된다.
-  2. 다음 줄에서 `java -jar build\libs\BodyShaper-0.0.1-SNAPSHOT.jar`를 실행한다. Java 25의 `java.exe` 전체 경로를 쓰면 PATH 순서 문제를 피할 수 있다.
-  3. 명령 끝에 `> app.log 2>&1`을 붙여 출력을 파일로 남긴다. 작업 스케줄러로 실행하면 창이 없어서 에러를 볼 방법이 이 로그뿐이다. `>`는 실행할 때마다 덮어쓰고, `>>`는 이어서 쓴다.
-- `.bat`과 `app.log`는 미니PC 전용 파일이다. 커밋하지 않도록 `.gitignore`에 넣거나 `git status`에서 주의한다.
-- **에러 메시지를 직접 보고 싶을 때:** Win+R에 `cmd /k ` 뒤에 명령을 붙여 입력하면, 명령이 끝나도 창이 닫히지 않아서 마지막 에러를 읽을 수 있다.
-
-### 10) 작업 스케줄러에 등록
-
-- 작업 스케줄러에서 새 작업을 만들고, 동작에는 위의 `.bat`을 넣는다.
-- 트리거는 "시스템 시작 시"로 하고, **"작업 지연 시간"을 1분 정도로** 준다. 부팅할 때 MySQL보다 앱이 먼저 뜨면 DB 접속에 실패해서 종료된다(`ddl-auto: validate`가 시작할 때 테이블을 검사한다).
-- **"사용자의 로그온 여부에 관계없이 실행"을 선택한다.**
-  - "로그온한 경우에만 실행"과 "시스템 시작 시" 트리거는 함께 쓸 수 없다. 부팅 직후에는 로그인한 사용자가 없어서 작업이 실행되지 않는다.
-  - 이 옵션은 **비밀번호가 있는 계정**에서만 쓸 수 있다. 계정에 비밀번호가 없거나, Microsoft 계정을 PIN(Windows Hello)으로만 로그인하도록 설정했다면 옵션이 비활성화된다. 비밀번호를 추가하고("Windows Hello 로그인만 허용" 설정은 끈다) 저장할 때 계정 비밀번호를 입력한다.
-  - 이 방식은 창 없이 백그라운드로 실행되므로, 상태는 `app.log`와 아래 확인 방법으로 본다.
-- **설정 탭의 "다음 시간 이상 작업이 실행되면 중지"(기본 3일)를 끈다.** 켜두면 앱이 3일마다 강제로 꺼진다.
-- **관리자 계정이나 "가장 높은 수준의 권한으로 실행"은 쓰지 않는다.** 만약 앱이 뚫리더라도 피해가 그 사용자 권한 안에서 끝나게 하기 위해서다.
-- 테스트할 때 매번 재부팅할 필요는 없다. 작업을 우클릭하고 "실행"을 누르면 바로 돌려볼 수 있다.
-
-### 실행 중인지 확인하는 방법
-
-- **포트:** `netstat -ano | findstr :8080`에 `LISTENING`이 보이면 떠 있다. 맨 끝 숫자(PID)를 `tasklist /FI "PID eq <번호>"`로 조회해서 `java.exe`인지 확인한다.
+- **헬스 체크:** `curl http://localhost:8080/api/health` (미니PC) 또는 `http://body.<도메인>:8080/api/health` (Tailscale 기기)
+- **로그:** `Get-Content C:\dev\servers\BodyShaper\server\app.log -Tail 30`. 마지막에 `Started BodyShaperApplication`이 보이면 떠 있다.
+- **포트:** `Get-NetTCPConnection -LocalPort 8080 -State Listen`
 - **작업 스케줄러의 "마지막 실행 결과":**
 
   | 코드 | 뜻 | 흔한 원인 |
   | --- | --- | --- |
-  | `0x41301` | 실행 중 | 정상 (앱은 계속 떠 있어야 한다) |
-  | `0x0` / `0x1` | 실행했다가 종료됨 | `.env`를 못 찾음, DB 접속 실패, Java 버전 불일치. `app.log`를 본다 |
-  | `0x8007010B` | 디렉터리 이름이 잘못됨 | "시작 위치"에 따옴표를 넣었거나 오타가 있다 |
+  | `0x41301` | 실행 중 | 정상 (서버는 계속 떠 있어야 한다) |
+  | `0x0` / `0x1` | 실행했다가 종료됨 | `.env`를 못 찾음, DB 접속 실패, 테이블이 Entity와 다름, Java 버전. `app.log`를 본다 |
   | `0x80070002` | 파일을 찾을 수 없음 | `.bat`이나 `java` 경로가 틀렸다 |
-  | `0x41303` | 아직 실행된 적 없음 | 트리거가 아직 발생하지 않았거나, "로그온한 경우에만 실행" + "시스템 시작 시" 조합이다 |
+  | `0x41303` | 아직 실행된 적 없음 | 트리거가 아직 발생하지 않았다 |
 
-- 오른쪽 메뉴의 "모든 작업 기록 사용"을 켜면 "기록" 탭에서 시작과 종료 이벤트를 볼 수 있다.
+## 백업
 
-### 5-6d 끝났다는 기준
+- 데이터는 미니PC에만 있다. 가끔 `bodyshaper` 계정으로 내보내서 다른 곳에 보관한다.
+  ```powershell
+  $env:MYSQL_PWD = '<bodyshaper 비밀번호>'
+  & "$bin\mysqldump.exe" -u bodyshaper --skip-lock-tables --no-tablespaces body_shaper > C:\dev\servers\backups\body_shaper-<날짜>.sql
+  Remove-Item Env:MYSQL_PWD
+  ```
+  `bodyshaper`는 최소 권한이라 `--single-transaction`(FLUSH 권한 필요)은 실패한다. 그래서 `--skip-lock-tables`를 쓴다. 혼자 쓰는 앱이라 백업 중에 쓰기가 끼어들 일은 거의 없다.
+- 자동 백업(작업 스케줄러)은 아직 하지 않았다.
 
-- 미니PC를 재부팅하고 **로그인하지 않은 상태에서도** 휴대폰으로 접속된다.
-
----
-
-## 배포 후에 하는 일
-
-### 앱 업데이트
-
-개발 PC에서 고친 코드를 푸시한 다음, 미니PC에서 아래 순서로 한다.
-
-1. 실행 중인 앱을 끈다. 작업 스케줄러에서 작업을 "종료"한다. 그래도 `netstat`에 8080이 남아 있으면 해당 PID의 `java.exe`를 작업 관리자에서 끝낸다. 켜둔 채로 빌드하면 jar 파일이 사용 중이라 덮어쓰지 못할 수 있다.
-2. 프로젝트 최상위에서 `git pull`을 한다.
-3. `gradlew bootJar`로 다시 빌드한다.
-4. 작업 스케줄러에서 작업을 우클릭해 "실행"한다.
-- `.env`는 gitignore 대상이라 `git pull`이 건드리지 않는다. `git status`에 `.env`가 보이면 커밋하지 않게 조심한다.
-- 테이블 구조를 바꿨다면, 새 jar를 실행하기 전에 미니PC의 MySQL에도 root로 같은 변경을 적용한다. `ddl-auto: validate`라서 Entity와 테이블이 다르면 앱이 시작하지 않는다.
-
-### 백업 (선택)
-
-- 데이터는 미니PC에만 있다. 디스크가 고장 나면 기록이 사라진다.
-- 가끔 `mysqldump`로 `body_shaper` 스키마를 파일로 내보내 다른 곳에 보관한다. 작업 스케줄러로 주기적으로 실행할 수도 있다.
-
-### 보안 체크리스트
+## 보안 체크리스트
 
 - [ ] 공유기 포트포워딩을 하지 않았다
 - [ ] Tailscale Funnel이 꺼져 있다
-- [ ] Cloudflare 레코드가 "DNS only"(회색 구름)다
-- [ ] 방화벽에서 3306이 열려 있지 않다
-- [ ] 앱을 관리자 권한으로 실행하지 않는다
-- [ ] `.env`를 git이나 공유 폴더에 올리지 않았다
+- [ ] Cloudflare A/AAAA 레코드가 "DNS only"(회색 구름)다
+- [ ] 방화벽에서 3306이 열려 있지 않고, 8080과 SSH(22)는 Tailscale 대역만 허용한다
+- [ ] SSH는 키로만 로그인한다(`PasswordAuthentication no`, `KbdInteractiveAuthentication no`)
+- [ ] 서버를 관리자 권한으로 실행하지 않는다
+- [ ] `.env`, root 비밀번호, 릴리스 서명 키를 git이나 공유 폴더에 올리지 않았다
