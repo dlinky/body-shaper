@@ -43,8 +43,9 @@ server/                 Spring Boot
   src/main/resources/application.yaml, ValidationMessages.properties
 app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처음 설정은 app/README.md
   app.json              앱 설정과 config plugin (android/는 빌드 때 생성, 커밋 안 함)
-  plugins/              with-cmake-version.js (긴 경로 문제로 CMake 3.31.6 지정)
-  scripts/android.ps1   JDK 17로 빌드해서 기기에 설치 (npm run android)
+  plugins/              with-cmake-version.js (긴 경로 문제로 CMake 3.31.6 지정), with-dev-variant.js (debug만 .dev 패키지, "BodyShaper Dev"), with-release-signing.js (릴리스 서명)
+  scripts/android.ps1   JDK 17로 개발 빌드를 만들어 기기에 설치 (npm run android)
+  scripts/release.ps1   릴리스 APK를 dist/에 만듦 (npm run release)
   scripts/phone.ps1     휴대폰 무선 adb 연결(Tailscale) + Metro reverse (npm run phone)
   src/app/              화면: (tabs)/index·body·workout, settings
   src/api/              client.ts(fetch 래퍼, 에러 구분), server-url.tsx(서버 주소), health.ts, body.ts(체형기록 훅, 전체 조회), goal.ts(목표치)
@@ -58,7 +59,7 @@ app/                    Expo 앱 (SDK 58, TypeScript, expo-router). 실행/처�
 docs/
   재개발/               재개발 계획, 단계별 문서, 진행-규칙.md, 참고/const.json(1차 고정 데이터)
   data-spec.md          데이터 명세 (R1 확정)
-  미니PC-배포-가이드.md  1차 배포 기준. R9에서 server/ 경로로 고침
+  미니PC-배포-가이드.md  미니PC 설치, 업데이트, 백업 (R9에서 server/ 기준으로 고침)
   커밋 가이드.md
   개발일지.md           사용자 개인 기록
   v1/                   1차 문서
@@ -75,7 +76,7 @@ docs/
 - **트랜잭션 안에서 예외를 삼키지 않는다.** catch로 삼키면 반쪽 저장이 commit된다. 실패는 500으로 나가고, 클라이언트는 `response.ok`로 확인한다.
 - **측정하지 않은 값은 null이다.** 0으로 저장하면 차트에 0이 찍힌다. 증감값(어제 대비 등)은 저장하지 않고 계산한다.
 - **하루 기록은 여러 번에 나눠 입력한다.** 저장은 임시저장 역할도 한다. 날짜를 선택해서 밀린 입력과 수정을 한다("새벽 4시 전은 전날" 같은 경계는 안 씀). 불러오기에 실패하면 빈 폼으로 덮어쓰지 않도록 저장을 막는다.
-- **미니PC 배포:** clone해서 직접 빌드(`git pull` + `gradlew bootJar`), `.bat` + 작업 스케줄러("시스템 시작 시", "로그온 여부에 관계없이 실행")로 자동 실행. `.bat`은 `cd /d "%~dp0"`으로 자기 폴더로 이동한다. scp 원격 경로는 `C:/...` 형식.
+- **미니PC 배포:** clone해서 직접 빌드(`git pull` + `gradlew bootJar`), `.bat` + 작업 스케줄러("시스템 시작 시", "로그온 여부에 관계없이 실행")로 자동 실행. scp 원격 경로는 `C:/...` 형식. R9부터의 위치와 순서는 아래 "배포 규칙(R9)"과 `docs/미니PC-배포-가이드.md`.
 
 ## 재개발에서 확정한 결정 (2026-12-21)
 
@@ -131,11 +132,18 @@ docs/
   - 차트는 직접 만든 `LineChart`(react-native-svg)다. 기간은 2주/1달/3달/전체(기본 1달). 기간이 정해지면 오늘까지 그 일수, 전체는 첫 기록부터다. 세로축은 값과 목표선을 담는 정수 범위다. 목표선 값이 같으면 하나로 합친다.
   - 진행률 = (시작 − 최근) ÷ (시작 − 목표), 0% 미만은 0%, 막대는 도전까지. 시작과 목표가 같으면 "유지 목표"로 보여준다.
   - 서버 상태 카드의 "다시 시도"는 실패한 요청도 다시 불러온다.
+- **배포 규칙(R9, 2026-12-26):** 자세한 내용은 `docs/재개발/R9-배포.md`, `docs/미니PC-배포-가이드.md`.
+  - 미니PC 저장소는 `C:/dev/servers/BodyShaper`(다른 서버도 `C:/dev/servers/` 아래). 최상위 `run-server.bat`이 `server/`로 이동해서 Java 25로 실행하고 로그는 `server/app.log`. 작업 스케줄러 작업 이름은 `bodyshaper`.
+  - Claude는 개발 PC에서 `ssh minipc`(키 인증만, Tailscale 대역만 허용)로 배포·업데이트한다. root가 필요한 SQL과 작업 스케줄러 수정(Windows 비밀번호 필요)은 사용자가 한다.
+  - 미니PC DB에는 이제 실제 기록이 있다. 테이블을 바꿀 때 `schema.sql`을 다시 돌리지 말고 백업 후 변경 SQL을 따로 만든다.
+  - 도메인은 A(Tailscale IPv4)와 **AAAA(Tailscale IPv6)** 레코드 둘 다 DNS only. AAAA가 없으면 모바일 데이터(IPv6, DNS64)에서 접속하지 못한다. 방화벽(8080, SSH)도 IPv4/IPv6 Tailscale 대역을 모두 허용한다.
+  - 앱은 두 개다. 개발 빌드 "BodyShaper Dev"(`com.example.bodyshaper.dev`, 개발 PC 서버)와 릴리스 "BodyShaper"(`com.example.bodyshaper`, 미니PC 서버). 릴리스는 `npm run release`로 만들고 `adb install -r`로 설치한다. 업데이트할 때 `android.versionCode`를 올린다.
+  - 릴리스 서명 키는 `C:/dev/keys/bodyshaper-release.jks`, 비밀번호는 `~/.gradle/gradle.properties`, 기본 서버 주소는 `app/.env.production.local`. 모두 저장소 밖이거나 gitignore 대상이고 커밋하지 않는다.
 - 장비: 중량조절 덤벨 두 개(원암 덤벨 로우는 한쪽씩). 손잡이는 0kg으로 본다. 원판은 1kg, 1.25kg, 2kg, 2.5kg 각 4개.
 
 ## 현재 단계
 
-R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. R6(운동기록 화면) 완료(2026-12-24): 휴대폰에서 4종목 기록, 운동 마치기, 화면 꺼짐 상태의 휴식 알림을 확인했다. R7(승급/감량 버튼) 완료(2026-12-24): 종목이 끝날 때 묻는 확인창과 마친 날 결과 화면을 에뮬레이터와 휴대폰에서 확인했다. R8(대시보드) 완료(2026-12-24): 오늘 할 일, 차트와 목표선, 목표 진행, 운동 상태를 에뮬레이터와 휴대폰(커버 화면 포함)에서 확인했다. 다음은 R9(미니PC 배포, APK 설치)다.
+R0(초기화), R1(데이터 명세와 진행 규칙) 완료(2026-12-21). R2(스키마, 체형기록 API) 완료(2026-12-22). R3(앱 뼈대) 완료(2026-12-22): 에뮬레이터와 휴대폰에서 Tailscale로 서버 연결을 확인했다. R4(체중기록 화면) 완료(2026-12-22): 휴대폰에서 실제 기록 입력·저장·불러오기를 확인했다. R5(운동기록 API와 진행 규칙) 완료(2026-12-22): 판정 테스트와 curl로 3일치 시나리오를 확인했다. R6(운동기록 화면) 완료(2026-12-24): 휴대폰에서 4종목 기록, 운동 마치기, 화면 꺼짐 상태의 휴식 알림을 확인했다. R7(승급/감량 버튼) 완료(2026-12-24): 종목이 끝날 때 묻는 확인창과 마친 날 결과 화면을 에뮬레이터와 휴대폰에서 확인했다. R8(대시보드) 완료(2026-12-24): 오늘 할 일, 차트와 목표선, 목표 진행, 운동 상태를 에뮬레이터와 휴대폰(커버 화면 포함)에서 확인했다. R9(배포) 완료(2026-12-26): 미니PC 서버를 재개발 버전으로 바꾸고, 휴대폰 릴리스 앱으로 저장한 기록이 미니PC DB에 들어가는 것을 와이파이와 모바일 데이터에서 확인했다. 개발 빌드는 따로 남아 개발 PC 서버를 쓴다. 다음은 R10(카메라 운동보조, 먼저 가능성 검증)이다.
 
 ## 작업 규칙
 
